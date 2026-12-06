@@ -25,13 +25,33 @@ export interface FormatCurrencyOptions {
   private?: boolean;
 }
 
-/** Placeholder string roughly matching formatted currency width. */
-function privateCurrencyMask(currencyCode: string): string {
-  const c = (currencyCode || "CAD").toUpperCase();
-  const body = "*".repeat(10);
-  if (c === "USD") return `$${body}`;
-  if (c === "CAD") return `CA$${body}`;
-  return `${c} ${body}`;
+/** The symbol en-CA shows for a currency: "$" for CAD, "US$", "R$", "€"... */
+function currencyPrefix(currencyCode: string): string {
+  const code = (currencyCode || "CAD").toUpperCase();
+  try {
+    const part = new Intl.NumberFormat("en-CA", { style: "currency", currency: code })
+      .formatToParts(0)
+      .find((p) => p.type === "currency");
+    return part?.value ?? `${code} `;
+  } catch {
+    return `${code} `;
+  }
+}
+
+/** Masked amount with the same symbol the visible amount would show. */
+function privateCurrencyMask(currencyCode: string, length = 10): string {
+  return `${currencyPrefix(currencyCode)}${"*".repeat(length)}`;
+}
+
+/** Drop the sign of amounts that display as zero, so nothing shows "-$0.00". */
+function displayable(amount: number, smallestShown: number): number {
+  if (!Number.isFinite(amount)) return 0;
+  return Math.abs(amount) < smallestShown / 2 ? 0 : amount;
+}
+
+/** Compact form: whole dollars under 1,000 ("$98"), one decimal above ("$1.9K"). */
+function compactFractionDigits(amount: number): number {
+  return Math.abs(amount) < 1000 ? 0 : 1;
 }
 
 export function formatCurrency(
@@ -42,13 +62,12 @@ export function formatCurrency(
   if (opts?.private) {
     return privateCurrencyMask(currencyCode);
   }
-  if (!Number.isFinite(amount)) amount = 0;
   return new Intl.NumberFormat("en-CA", {
     style: "currency",
     currency: currencyCode || "CAD",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amount);
+  }).format(displayable(amount, 0.01));
 }
 
 export function formatCurrencyCompact(
@@ -57,28 +76,24 @@ export function formatCurrencyCompact(
   opts?: FormatCurrencyOptions,
 ): string {
   if (opts?.private) {
-    const c = (currencyCode || "CAD").toUpperCase();
-    const body = "*".repeat(6);
-    if (c === "USD") return `$${body}`;
-    if (c === "CAD") return `CA$${body}`;
-    return `${c} ${body}`;
+    return privateCurrencyMask(currencyCode, 6);
   }
-  if (!Number.isFinite(amount)) amount = 0;
+  const value = displayable(amount, 1);
   return new Intl.NumberFormat("en-CA", {
     style: "currency",
     currency: currencyCode || "CAD",
     notation: "compact",
     minimumFractionDigits: 0,
-    maximumFractionDigits: 1,
-  }).format(amount);
+    maximumFractionDigits: compactFractionDigits(value),
+  }).format(value);
 }
 
-export function getCurrencySymbol(_currencyCode: string = "CAD"): string {
-  return "C$";
+export function getCurrencySymbol(currencyCode: string = "CAD"): string {
+  return currencyPrefix(currencyCode).trim();
 }
 
 export interface FormatMoneyOptions extends FormatCurrencyOptions {
-  /** Compact notation (CA$1.2K). */
+  /** Compact notation ("$1.2K", "$98"). */
   compact?: boolean;
   /** Prefix positive values with "+" (gains, deltas). */
   signed?: boolean;
@@ -97,16 +112,16 @@ export function formatMoney(
       ? formatCurrencyCompact(amount, currencyCode, { private: true })
       : formatCurrency(amount, currencyCode, { private: true });
   }
-  if (!Number.isFinite(amount)) amount = 0;
   const digits = opts.fractionDigits ?? 2;
+  const value = displayable(amount, opts.compact ? 1 : 10 ** -digits);
   return new Intl.NumberFormat("en-CA", {
     style: "currency",
     currency: currencyCode || "CAD",
     signDisplay: opts.signed ? "exceptZero" : "auto",
     ...(opts.compact
-      ? { notation: "compact" as const, minimumFractionDigits: 0, maximumFractionDigits: 1 }
+      ? { notation: "compact" as const, minimumFractionDigits: 0, maximumFractionDigits: compactFractionDigits(value) }
       : { minimumFractionDigits: digits, maximumFractionDigits: digits }),
-  }).format(amount);
+  }).format(value);
 }
 
 /** Percent with an explicit sign option; `value` is already a percentage (12.5 → "12.5%"). */

@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, PiggyBank, TrendingDown, TrendingUp } from "lucide-react";
+import { AlertTriangle, PiggyBank, TrendingDown, TrendingUp } from "lucide-react";
 
 import PageLayout, { PageHeader } from "@/components/layout/PageLayout";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { MetricCard } from "@/components/ui/MetricCard";
-import { Money } from "@/components/ui/Money";
+import { Delta, Money } from "@/components/ui/Money";
 import { PeriodSelector } from "@/components/ui/PeriodSelector";
 import { Select } from "@/components/ui/Select";
 import { SkeletonChart, SkeletonMetricCard } from "@/components/ui/Skeleton";
@@ -34,7 +34,6 @@ import {
   toCashflowSummaryData,
   toCategoryData,
 } from "@/utils/cashflowMapping";
-import { cn } from "@/utils/cn";
 import type { TimePeriod } from "@/utils/dateFiltering";
 import { apiRequest } from "@/lib/api";
 
@@ -83,7 +82,7 @@ function ComparisonCard({
   isLoading: boolean;
   currency: string;
 }) {
-  const { fmt, pct } = useMoney();
+  const { fmt, pct, privacyMode } = useMoney();
   const rows: { label: string; current: number; prior: number; delta: number; invert?: boolean }[] = data
     ? [
         { label: "Income", current: data.current.income, prior: data.prior.income, delta: data.delta.income },
@@ -111,38 +110,33 @@ function ComparisonCard({
         {isLoading || !data ? (
           <SkeletonChart className="h-32" />
         ) : (
-          <dl className="divide-y divide-slate-100 dark:divide-slate-800">
-            {rows.map(({ label, current, prior, delta, invert }) => {
-              const good = invert ? delta <= 0 : delta >= 0;
-              return (
-                <div key={label} className="grid grid-cols-3 gap-2 py-2 text-sm">
-                  <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
-                  <dd className="text-right font-medium text-slate-900 dark:text-white">
-                    {fmt(current, currency)}
-                    <span className="block text-xs font-normal text-slate-400">was {fmt(prior, currency)}</span>
-                  </dd>
-                  <dd
-                    className={cn(
-                      "flex items-start justify-end gap-1 text-right font-medium",
-                      good ? "text-success-600 dark:text-success-400" : "text-danger-600 dark:text-danger-400",
-                    )}
-                  >
-                    {delta >= 0 ? <ArrowUpRight className="h-4 w-4" aria-hidden /> : <ArrowDownRight className="h-4 w-4" aria-hidden />}
-                    {fmt(delta, currency)}
-                  </dd>
-                </div>
-              );
-            })}
+          <dl className="divide-y divide-line">
+            {rows.map(({ label, current, prior, delta, invert }) => (
+              <div key={label} className="grid grid-cols-3 gap-2 py-2 text-sm">
+                <dt className="text-ink-muted">{label}</dt>
+                <dd className="num text-right font-medium text-ink">
+                  {fmt(current, currency)}
+                  <span className="block text-xs font-normal text-ink-subtle">was {fmt(prior, currency)}</span>
+                </dd>
+                <dd className="flex items-start justify-end">
+                  <Delta amount={delta} currency={currency} invert={invert} />
+                </dd>
+              </div>
+            ))}
             <div className="grid grid-cols-3 gap-2 py-2 text-sm">
-              <dt className="text-slate-500 dark:text-slate-400">Savings rate</dt>
-              <dd className="text-right font-medium text-slate-900 dark:text-white">
+              <dt className="text-ink-muted">Savings rate</dt>
+              <dd className="num text-right font-medium text-ink">
                 {data.current.savings_rate === null ? "—" : pct(data.current.savings_rate * 100, 1)}
-                <span className="block text-xs font-normal text-slate-400">
+                <span className="block text-xs font-normal text-ink-subtle">
                   was {data.prior.savings_rate === null ? "—" : pct(data.prior.savings_rate * 100, 1)}
                 </span>
               </dd>
-              <dd className="text-right font-medium text-slate-700 dark:text-slate-200">
-                {data.delta.savings_rate_points === null ? "—" : `${data.delta.savings_rate_points >= 0 ? "+" : ""}${data.delta.savings_rate_points.toFixed(1)} pts`}
+              <dd className="num text-right font-medium text-ink-muted">
+                {data.delta.savings_rate_points === null
+                  ? "—"
+                  : privacyMode
+                    ? "**** pts"
+                    : `${data.delta.savings_rate_points >= 0 ? "+" : ""}${data.delta.savings_rate_points.toFixed(1)} pts`}
               </dd>
             </div>
           </dl>
@@ -201,9 +195,7 @@ export default function CashflowPage() {
       header: "Net",
       accessorKey: "net",
       align: "right",
-      cell: (v: number) => (
-        <span className={v >= 0 ? "text-success-600 dark:text-success-400" : "text-danger-600 dark:text-danger-400"}>{fmt(v, currency)}</span>
-      ),
+      cell: (v: number) => <Money value={v} currency={currency} tone="auto" />,
     },
     {
       id: "savings_rate",
