@@ -40,7 +40,7 @@ cd frontend && npm run lint                   # TypeScript
 
 1. Always lint/format after code changes
 2. **Always run local tests (or scoped pytest / lint) before commit or push**
-3. Update CHANGELOG.md for all changes
+3. Update CHANGELOG.md for all changes: one line under `## [Unreleased]`. **Do not bump `VERSION` in feature PRs** (see Releasing)
 4. Never run git commands at workspace root
 
 ## Project Overview
@@ -89,6 +89,20 @@ canopy/
 
 - API: \`ghcr.io/raolivei/canopy-api:<tag>\`
 - Frontend: \`ghcr.io/raolivei/canopy-frontend:<tag>\`
+
+## Releasing
+
+Canopy ships in batches: one build per release, not one per merge.
+
+1. Feature PRs target `main` and add a line under `## [Unreleased]` in `CHANGELOG.md`. They do not touch `VERSION`.
+   Merging runs `ci.yml` (lint, tests, migrations) only; no images are built or pushed.
+2. When the batch is ready, a release PR bumps `VERSION` (e.g. `0.11.0`) and renames `[Unreleased]` to `[0.11.0] - YYYY-MM-DD`.
+3. After it merges, push the tag from that commit: `git tag -a v0.11.0 -m "canopy v0.11.0" && git push origin v0.11.0`.
+   Push it with your own credentials: tags created with the workflow token don't trigger other workflows.
+4. `build-and-push.yml` builds and pushes both images once. It refuses to publish unless the tag equals `v$(cat VERSION)`.
+   Flux image automation in pi-fleet (`clusters/eldertree/canopy/`) picks up the new `vX.Y.Z` tag and rolls out the API, the frontend and the migration init container.
+
+Pull-request builds compile the images as a check but never push them.
 
 ## Key Design Decisions
 
