@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { CurrencyBadge } from "@/components/ui/Badge";
 import { cn } from "@/utils/cn";
+import { useMoney } from "@/hooks/useMoney";
 
 /** Mirrors ``BALANCE_BASED_ASSET_TYPES`` in ``portfolio_calculator.py``. */
 const BALANCE_BASED_ASSET_TYPES = new Set([
@@ -52,18 +53,6 @@ interface HoldingsTableProps {
   ) => number;
 }
 
-function formatCurrency(
-  value: number | null,
-  currency: string = "CAD",
-): string {
-  if (value === null) return "—";
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-  }).format(value);
-}
-
 function SectionHeader({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <tr className="bg-slate-100/90 dark:bg-slate-800/80">
@@ -91,6 +80,8 @@ function HoldingRows({
   convertToDisplay?: HoldingsTableProps["convertToDisplay"];
   onSelect?: (holding: Holding) => void;
 }) {
+  const { fmt } = useMoney();
+  const formatCurrency = (value: number | null, currency: string = "CAD") => (value === null ? "—" : fmt(value, currency));
   const getDisplayValue = (
     value: number | string | null,
     holdingCurrency: string,

@@ -7,6 +7,8 @@ import PageLayout, { PageHeader } from "@/components/layout/PageLayout";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
+import { MetricCard } from "@/components/ui/MetricCard";
+import { Money } from "@/components/ui/Money";
 import { PeriodSelector } from "@/components/ui/PeriodSelector";
 import { Select } from "@/components/ui/Select";
 import { SkeletonChart, SkeletonMetricCard } from "@/components/ui/Skeleton";
@@ -34,13 +36,10 @@ import {
 } from "@/utils/cashflowMapping";
 import { cn } from "@/utils/cn";
 import type { TimePeriod } from "@/utils/dateFiltering";
+import { apiRequest } from "@/lib/api";
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-
-async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`);
-  if (!res.ok) throw new Error(`Request failed (${res.status})`);
-  return res.json();
+function getJson<T>(path: string): Promise<T> {
+  return apiRequest<T>(path);
 }
 
 const COMPARISON_OPTIONS = [
@@ -48,36 +47,6 @@ const COMPARISON_OPTIONS = [
   { value: "quarter", label: "Quarter vs previous quarter" },
   { value: "year", label: "Year vs previous year" },
 ];
-
-function MetricCard({
-  title,
-  value,
-  subtitle,
-  icon,
-  tone = "neutral",
-}: {
-  title: string;
-  value: string;
-  subtitle?: string;
-  icon: React.ReactNode;
-  tone?: "neutral" | "good" | "bad";
-}) {
-  const iconBg = {
-    neutral: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300",
-    good: "bg-success-100 dark:bg-success-900/30 text-success-600 dark:text-success-400",
-    bad: "bg-danger-100 dark:bg-danger-900/30 text-danger-600 dark:text-danger-400",
-  }[tone];
-  return (
-    <Card>
-      <CardContent className="p-5">
-        <div className={cn("mb-3 inline-flex rounded-lg p-2", iconBg)}>{icon}</div>
-        <p className="mb-1 text-sm font-medium text-slate-500 dark:text-slate-400">{title}</p>
-        <p className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{value}</p>
-        {subtitle && <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{subtitle}</p>}
-      </CardContent>
-    </Card>
-  );
-}
 
 /** Amounts that could not be converted are shown, never hidden inside a total. */
 function FxNotice({ unconverted, currency }: { unconverted: Record<string, CurrencyFlow>; currency: string }) {
@@ -302,20 +271,29 @@ export default function CashflowPage() {
         className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4"
         aria-label="Period totals"
       >
-        <MetricCard title="Income" value={fmt(totals.income, currency)} subtitle={`${months.length} months`} icon={<TrendingUp className="h-5 w-5" />} tone="good" />
-        <MetricCard title="Expenses" value={fmt(totals.expenses, currency)} subtitle={`${months.length} months`} icon={<TrendingDown className="h-5 w-5" />} tone="bad" />
         <MetricCard
-          title="Net"
-          value={fmt(totals.net, currency)}
-          subtitle={totals.net >= 0 ? "Saved" : "Overspent"}
-          icon={totals.net >= 0 ? <PiggyBank className="h-5 w-5" /> : <ArrowDownRight className="h-5 w-5" />}
-          tone={totals.net >= 0 ? "good" : "bad"}
+          label="Income"
+          value={<Money value={totals.income} currency={currency} />}
+          hint={`${months.length} months`}
+          icon={TrendingUp}
         />
         <MetricCard
-          title="Savings rate"
-          value={totals.savings_rate === null ? "—" : pct(totals.savings_rate * 100, 1)}
-          subtitle={totals.savings_rate === null ? "No income in period" : "Net ÷ income"}
-          icon={<PiggyBank className="h-5 w-5" />}
+          label="Expenses"
+          value={<Money value={totals.expenses} currency={currency} />}
+          hint={`${months.length} months`}
+          icon={TrendingDown}
+        />
+        <MetricCard
+          label="Net"
+          value={<Money value={totals.net} currency={currency} tone="auto" />}
+          hint={totals.net >= 0 ? "Saved" : "Overspent"}
+          icon={PiggyBank}
+        />
+        <MetricCard
+          label="Savings rate"
+          value={<span className="num">{totals.savings_rate === null ? "—" : pct(totals.savings_rate * 100, 1)}</span>}
+          hint={totals.savings_rate === null ? "No income in period" : "Net ÷ income"}
+          icon={PiggyBank}
         />
       </motion.div>
 

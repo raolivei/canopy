@@ -10,7 +10,6 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { formatCurrency, formatCurrencyCompact } from "@/utils/currency";
 import {
   CHART_PALETTE,
   CHART_COLORS,
@@ -19,6 +18,7 @@ import {
   getAxisProps,
   isDarkMode as checkDarkMode,
 } from "@/utils/chartTheme";
+import { useMoney } from "@/hooks/useMoney";
 
 export interface CashflowSummaryData {
   date: string;
@@ -43,6 +43,7 @@ export function CashflowSummary({
   data,
   currency = "CAD",
 }: CashflowSummaryProps) {
+  const { fmt: formatCurrency, fmtCompact: formatCurrencyCompact } = useMoney();
   const dark = checkDarkMode();
 
   return (

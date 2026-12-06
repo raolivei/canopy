@@ -12,6 +12,7 @@ import {
   getTooltipStyle,
   isDarkMode as checkDarkMode,
 } from "@/utils/chartTheme";
+import { useMoney } from "@/hooks/useMoney";
 
 interface AllocationItem {
   asset_type: string;
@@ -35,20 +36,12 @@ const TYPE_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-function formatCurrency(value: number, currency: string = "CAD"): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 export default function AllocationChart({
   data,
   totalValue,
   currency = "CAD",
 }: AllocationChartProps) {
+  const { fmt: formatCurrency } = useMoney();
   if (data.length === 0) {
     return (
       <div className="p-6">

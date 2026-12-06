@@ -5,10 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
 import { Badge } from "@/components/ui/Badge";
 import { SkeletonMetricCard, SkeletonChart } from "@/components/ui/Skeleton";
+import { MetricCard } from "@/components/ui/MetricCard";
+import { Money } from "@/components/ui/Money";
 import { ChartTransition } from "@/components/ChartTransition";
 import { IncomeExpenseTrend } from "@/components/charts/IncomeExpenseTrend";
 import { CategoryBreakdown } from "@/components/charts/CategoryBreakdown";
-import { formatCurrency, formatCurrencyCompact } from "@/utils/currency";
 import { cn } from "@/utils/cn";
 import { motion } from "framer-motion";
 import {
@@ -16,16 +17,15 @@ import {
   TrendingDown,
   PiggyBank,
   Wallet,
-  ArrowUpRight,
-  ArrowDownRight,
   Info,
 } from "lucide-react";
 import {
   CHART_PALETTE,
   isDarkMode as checkDarkMode,
 } from "@/utils/chartTheme";
+import { API_BASE as API_URL } from "@/lib/api";
+import { useMoney } from "@/hooks/useMoney";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 interface AnnualReport {
   year: number;
@@ -50,36 +50,8 @@ interface AnnualReport {
   top_merchants: { description: string; category: string; total: number; count: number }[];
 }
 
-function MetricCard({
-  title,
-  value,
-  subtitle,
-  icon,
-  iconBg,
-  highlight,
-}: {
-  title: string;
-  value: string;
-  subtitle?: string;
-  icon: React.ReactNode;
-  iconBg: string;
-  highlight?: boolean;
-}) {
-  return (
-    <Card variant={highlight ? "highlight" : "default"}>
-      <CardContent className="p-5">
-        <div className="flex items-start justify-between mb-3">
-          <div className={cn("p-2 rounded-lg", iconBg)}>{icon}</div>
-        </div>
-        <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">{title}</p>
-        <p className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{value}</p>
-        {subtitle && <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{subtitle}</p>}
-      </CardContent>
-    </Card>
-  );
-}
-
 export default function AnnualReport() {
+  const { fmt: formatCurrency, fmtCompact: formatCurrencyCompact } = useMoney();
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const currency = "CAD";
   const dark = checkDarkMode();
@@ -146,35 +118,28 @@ export default function AnnualReport() {
         className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
       >
         <MetricCard
-          title="Real Income"
-          value={formatCurrency(summary.real_income, currency)}
-          subtitle="Paychecks, dividends, other"
-          icon={<TrendingUp className="w-5 h-5" />}
-          iconBg="bg-success-100 dark:bg-success-900/30 text-success-600 dark:text-success-400"
+          label="Real income"
+          value={<Money value={summary.real_income} currency={currency} />}
+          hint="Paychecks, dividends, other"
+          icon={TrendingUp}
         />
         <MetricCard
-          title="Real Spending"
-          value={formatCurrency(summary.real_expenses, currency)}
-          subtitle="Day-to-day expenses"
-          icon={<TrendingDown className="w-5 h-5" />}
-          iconBg="bg-danger-100 dark:bg-danger-900/30 text-danger-600 dark:text-danger-400"
+          label="Real spending"
+          value={<Money value={summary.real_expenses} currency={currency} />}
+          hint="Day-to-day expenses"
+          icon={TrendingDown}
         />
         <MetricCard
-          title="Invested"
-          value={formatCurrency(summary.investments, currency)}
-          subtitle="Stocks, ETFs, etc."
-          icon={<Wallet className="w-5 h-5" />}
-          iconBg="bg-accent-100 dark:bg-accent-900/30 text-accent-600 dark:text-accent-400"
+          label="Invested"
+          value={<Money value={summary.investments} currency={currency} />}
+          hint="Stocks, ETFs, etc."
+          icon={Wallet}
         />
         <MetricCard
-          title="Net Savings"
-          value={formatCurrency(summary.net_savings, currency)}
-          subtitle={`${summary.savings_rate}% savings rate`}
-          icon={summary.net_savings >= 0 ? <PiggyBank className="w-5 h-5" /> : <ArrowDownRight className="w-5 h-5" />}
-          iconBg={summary.net_savings >= 0
-            ? "bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400"
-            : "bg-danger-100 dark:bg-danger-900/30 text-danger-600 dark:text-danger-400"}
-          highlight={summary.net_savings >= 0}
+          label="Net savings"
+          value={<Money value={summary.net_savings} currency={currency} tone="auto" />}
+          hint={`${summary.savings_rate}% savings rate`}
+          icon={PiggyBank}
         />
       </motion.div>
 

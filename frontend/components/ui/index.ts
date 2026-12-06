@@ -51,3 +51,14 @@ export type { TableProps, ColumnDef, SortDirection } from "./Table";
 
 export { InsightCard } from "./InsightCard";
 export type { InsightCardProps, InsightType } from "./InsightCard";
+
+export { Money, Delta } from "./Money";
+export type { MoneyProps, DeltaProps } from "./Money";
+
+export { MetricCard } from "./MetricCard";
+export type { MetricCardProps } from "./MetricCard";
+
+export { PageHero } from "./PageHero";
+export type { PageHeroProps } from "./PageHero";
+
+export { PeriodSelector } from "./PeriodSelector";

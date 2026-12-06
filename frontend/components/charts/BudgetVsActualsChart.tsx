@@ -10,7 +10,6 @@ import {
   ResponsiveContainer,
   Cell,
 } from "recharts";
-import { formatCurrency, formatCurrencyCompact } from "@/utils/currency";
 import {
   CHART_PALETTE,
   getTooltipStyle,
@@ -18,6 +17,7 @@ import {
   getAxisProps,
   isDarkMode as checkDarkMode,
 } from "@/utils/chartTheme";
+import { useMoney } from "@/hooks/useMoney";
 
 export interface BudgetVsActualsData {
   category: string;
@@ -42,6 +42,7 @@ export function BudgetVsActualsChart({
   data,
   currency = "CAD",
 }: BudgetVsActualsChartProps) {
+  const { fmt: formatCurrency, fmtCompact: formatCurrencyCompact } = useMoney();
   const dark = checkDarkMode();
 
   return (

@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { MetricCard } from "@/components/ui/MetricCard";
+import { Money } from "@/components/ui/Money";
 import { ConfirmModal, Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { SkeletonChart, SkeletonMetricCard } from "@/components/ui/Skeleton";
@@ -37,23 +39,15 @@ import {
 } from "@/utils/budgetMapping";
 import { monthLabel } from "@/utils/cashflowMapping";
 import { cn } from "@/utils/cn";
+import { apiRequest } from "@/lib/api";
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { headers: { "Content-Type": "application/json" }, ...init });
-  if (!res.ok) {
-    let detail = `Request failed (${res.status})`;
-    try {
-      const body = await res.json();
-      if (body?.detail) detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
-    } catch {
-      // keep the status-based message
-    }
-    throw new Error(detail);
-  }
-  if (res.status === 204) return undefined as T;
-  return res.json();
+function api<T>(path: string, init?: { method?: string; body?: string }): Promise<T> {
+  return apiRequest<T>(path, {
+    method: init?.method,
+    body: init?.body,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 const PERIOD_OPTIONS = [
@@ -221,18 +215,6 @@ function MonthPicker({ value, onChange }: { value: string; onChange: (next: stri
         <ChevronRight className="h-4 w-4" />
       </Button>
     </div>
-  );
-}
-
-function Metric({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
-  return (
-    <Card>
-      <CardContent className="p-5">
-        <p className="mb-1 text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
-        <div className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{value}</div>
-        {hint && <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{hint}</p>}
-      </CardContent>
-    </Card>
   );
 }
 
@@ -469,14 +451,22 @@ export default function BudgetsPage() {
               ) : (
                 <>
                   <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Budget totals">
-                    <Metric label="Budget" value={fmt(data.total_budget, "CAD")} hint={statusPeriodLabel(data.period, data.period_start, monthLabel(month))} />
-                    <Metric label="Spent" value={fmt(data.total_spent, "CAD")} hint={otherSpend > 0 ? `${fmt(otherSpend, "CAD")} outside category limits` : "All spend in listed categories"} />
-                    <Metric
+                    <MetricCard
+                      label="Budget"
+                      value={<Money value={data.total_budget} />}
+                      hint={statusPeriodLabel(data.period, data.period_start, monthLabel(month))}
+                    />
+                    <MetricCard
+                      label="Spent"
+                      value={<Money value={data.total_spent} />}
+                      hint={otherSpend > 0 ? `${fmt(otherSpend, "CAD")} outside category limits` : "All spend in listed categories"}
+                    />
+                    <MetricCard
                       label="Remaining"
-                      value={<span className={data.remaining < 0 ? "text-danger-600 dark:text-danger-400" : ""}>{fmt(data.remaining, "CAD")}</span>}
+                      value={<Money value={data.remaining} tone={data.remaining < 0 ? "negative" : "none"} />}
                       hint={pct(data.percentage_used, 0) + " used"}
                     />
-                    <Metric
+                    <MetricCard
                       label="Status"
                       value={
                         <Badge variant={HEALTH_VARIANT[data.status]} dot className="text-sm">

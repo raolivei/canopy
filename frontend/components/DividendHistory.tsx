@@ -3,6 +3,7 @@ import { DollarSign, Calendar } from "lucide-react";
 import { parseISO, startOfYear, subMonths, subYears } from "date-fns";
 import { cn } from "@/utils/cn";
 import { Button } from "@/components/ui/Button";
+import { useMoney } from "@/hooks/useMoney";
 
 interface Dividend {
   id: number;
@@ -29,14 +30,6 @@ const PERIOD_OPTIONS: { id: DividendPeriod; label: string }[] = [
   { id: "ytd", label: "YTD" },
   { id: "1y", label: "1Y" },
 ];
-
-function formatCurrency(value: number, currency: string = "CAD"): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-  }).format(value);
-}
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString("en-US", {
@@ -103,6 +96,7 @@ export default function DividendHistory({
   dividends,
   currency = "CAD",
 }: DividendHistoryProps) {
+  const { fmt: formatCurrency } = useMoney();
   const [period, setPeriod] = useState<DividendPeriod>("all");
 
   const filtered = useMemo(
