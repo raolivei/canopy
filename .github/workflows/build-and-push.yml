@@ -1,13 +1,13 @@
 name: Build and Push Docker Images
 
+# Releases are cut by tag, not by merge. Merging to ``main`` runs ``ci.yml``
+# only; images are built and pushed once per release when a ``vX.Y.Z`` tag
+# matching the ``VERSION`` file is pushed. Pull requests build the images as a
+# check but never push them, so an unmerged change can't reach a tag that
+# production pulls. See "Releasing" in CLAUDE.md.
 on:
   push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      - "frontend/**"
-      - "VERSION"
-      - ".github/workflows/build-and-push.yml"
+    tags: ["v*"]
   pull_request:
     branches: [main]
     paths:
@@ -17,31 +17,49 @@ on:
       - "VERSION"
   workflow_dispatch:
 
-# ``contents: write`` lets the reusable docker-build workflow push annotated
-# git tags (``v*``) that mirror ``VERSION`` when ``create-git-tag`` is enabled.
 permissions:
-  contents: write
+  contents: read
   packages: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  # Cancel old builds for PRs (speed), but never cancel main/tags (safety - all images needed)
+  # Cancel old builds for PRs (speed), but never cancel release tags (safety - all images needed)
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Every publishing run (tag push or manual dispatch) must come from a release
+  # tag that equals ``v$(cat VERSION)``: the shared workflow names the images
+  # after the VERSION file, so a mismatch would publish the wrong version, and
+  # a dispatch from a branch could overwrite an already-released tag.
+  release-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Release tag matches VERSION
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ] || [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
+            echo "::error title=Not a release tag::Images publish only from tag v${VERSION} (got ${GITHUB_REF_TYPE} '${GITHUB_REF_NAME}'). Bump VERSION in a release PR, merge it, then push the tag."
+            exit 1
+          fi
+          echo "::notice title=Release::Publishing v${VERSION}"
+
   build-api:
+    needs: release-guard
     uses: raolivei/github-workflows/.github/workflows/docker-build.yml@main
     with:
       image-name: canopy-api
       context: ./backend
-      # Annotated git tag ``v$(cat VERSION)`` on ``main`` after a successful
-      # image push — aligns the repo with GHCR semver tags. Idempotent when
-      # api + frontend jobs race (second push is a no-op).
-      create-git-tag: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      push: ${{ github.event_name != 'pull_request' }}
+      # The release tag already exists (it triggered this run).
+      create-git-tag: false
     secrets:
       REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build-frontend:
+    needs: release-guard
     uses: raolivei/github-workflows/.github/workflows/docker-build.yml@main
     with:
       image-name: canopy-frontend
@@ -49,6 +67,7 @@ jobs:
       # GitHub-hosted runners have more reliable npm registry access than
       # self-hosted Pi runners (EAI_AGAIN / file-descriptor exhaustion).
       runs-on: ubuntu-latest
-      create-git-tag: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      push: ${{ github.event_name != 'pull_request' }}
+      create-git-tag: false
     secrets:
       REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
