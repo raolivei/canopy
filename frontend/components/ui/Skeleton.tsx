@@ -25,7 +25,7 @@ export function Skeleton({
 
   const baseClasses = shimmer
     ? "skeleton-shimmer"
-    : "bg-slate-200 dark:bg-slate-800 animate-pulse rounded";
+    : "bg-line animate-pulse rounded";
 
   return (
     <div
@@ -63,7 +63,7 @@ export function SkeletonCard({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-6",
+        "bg-surface rounded-lg border border-line p-6",
         className
       )}
     >
@@ -83,7 +83,7 @@ export function SkeletonMetricCard({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-6",
+        "bg-surface rounded-lg border border-line p-6",
         className
       )}
     >
@@ -106,7 +106,7 @@ export function SkeletonTable({
   return (
     <div className={cn("space-y-3", className)}>
       {/* Header */}
-      <div className="flex gap-4 pb-3 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex gap-4 pb-3 border-b border-line">
         {Array.from({ length: columns }).map((_, i) => (
           <Skeleton key={i} className="h-4 flex-1" />
         ))}
@@ -133,7 +133,7 @@ export function SkeletonChart({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-6",
+        "bg-surface rounded-lg border border-line p-6",
         className
       )}
     >
@@ -161,7 +161,7 @@ export function SkeletonList({
       {Array.from({ length: items }).map((_, i) => (
         <div
           key={i}
-          className="flex items-center gap-4 p-4 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800"
+          className="flex items-center gap-4 p-4 bg-surface rounded-lg border border-line"
         >
           <Skeleton variant="circular" width={40} height={40} />
           <div className="flex-1 space-y-2">

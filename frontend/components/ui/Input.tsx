@@ -29,23 +29,25 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
     const inputId = id || label?.toLowerCase().replace(/\s/g, "-");
 
     const sizes = {
-      sm: "sm:px-3 sm:py-1.5 px-3 py-1 text-xs sm:text-sm",
-      md: "sm:px-3 sm:py-2 px-3 py-1.5 text-sm sm:text-base",
-      lg: "sm:px-4 sm:py-3 px-4 py-2 text-base sm:text-lg",
+      // 16px text below `sm` keeps iOS from zooming into the field on focus.
+      sm: "px-2.5 py-1 text-base sm:text-sm",
+      md: "px-3 py-2 text-base sm:text-sm",
+      lg: "px-4 py-2.5 text-lg sm:text-base",
     };
 
     const baseInputStyles = cn(
-      "w-full bg-white dark:bg-slate-900",
-      "border border-slate-300 dark:border-slate-700 rounded-md",
-      "text-slate-900 dark:text-slate-100",
-      "placeholder:text-slate-400 dark:placeholder:text-slate-500",
+      "w-full bg-surface",
+      "border border-line-strong rounded-md",
+      "text-ink",
+      "placeholder:text-ink-subtle",
       "transition-colors duration-150",
       "focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500",
-      "disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-slate-800",
+      "disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-muted",
       error && "border-danger-500 focus:ring-danger-500 focus:border-danger-500",
+      sizes[inputSize],
+      // After the size padding: cn() lets the last conflicting class win.
       leftIcon && "pl-10",
-      rightIcon && "pr-10",
-      sizes[inputSize]
+      rightIcon && "pr-10"
     );
 
     return (
@@ -53,7 +55,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block sm:text-sm text-xs font-medium text-slate-700 dark:text-slate-300 mb-1 sm:mb-1.5"
+            className="block text-sm font-medium text-ink mb-1.5"
           >
             {label}
             {props.required && <span aria-label="required" className="text-danger-600 ml-1">*</span>}
@@ -61,7 +63,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         )}
         <div className="relative">
           {leftIcon && (
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" aria-hidden="true">
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" aria-hidden="true">
               {leftIcon}
             </div>
           )}
@@ -74,7 +76,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
             {...props}
           />
           {rightIcon && (
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" aria-hidden="true">
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-subtle" aria-hidden="true">
               {rightIcon}
             </div>
           )}
@@ -85,7 +87,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           </p>
         )}
         {helperText && !error && (
-          <p id={`${inputId}-helper`} className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p id={`${inputId}-helper`} className="text-xs text-ink-muted mt-1">
             {helperText}
           </p>
         )}
@@ -112,7 +114,7 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block sm:text-sm text-xs font-medium text-slate-700 dark:text-slate-300 mb-1 sm:mb-1.5"
+            className="block text-sm font-medium text-ink mb-1.5"
           >
             {label}
             {props.required && <span aria-label="required" className="text-danger-600 ml-1">*</span>}
@@ -122,11 +124,11 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           ref={ref}
           id={inputId}
           className={cn(
-            "w-full sm:px-3 sm:py-2 px-3 py-1.5 sm:text-sm text-xs",
-            "bg-white dark:bg-slate-900",
-            "border border-slate-300 dark:border-slate-700 rounded-md",
-            "text-slate-900 dark:text-slate-100",
-            "placeholder:text-slate-400 dark:placeholder:text-slate-500",
+            "w-full px-3 py-2 text-base sm:text-sm",
+            "bg-surface",
+            "border border-line-strong rounded-md",
+            "text-ink",
+            "placeholder:text-ink-subtle",
             "transition-colors duration-150 resize-none",
             "focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500",
             "disabled:opacity-50 disabled:cursor-not-allowed",
@@ -142,7 +144,7 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           </p>
         )}
         {helperText && !error && (
-          <p id={`${inputId}-helper`} className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p id={`${inputId}-helper`} className="text-xs text-ink-muted mt-1">
             {helperText}
           </p>
         )}

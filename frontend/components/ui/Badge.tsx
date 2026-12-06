@@ -16,8 +16,8 @@ export function Badge({
   ...props
 }: BadgeProps) {
   const variants = {
-    default: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-    secondary: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
+    default: "bg-muted text-ink",
+    secondary: "bg-muted text-ink-muted",
     primary:
       "bg-primary-100 text-primary-700 dark:bg-primary-900/50 dark:text-primary-300",
     success:
@@ -27,17 +27,17 @@ export function Badge({
     danger:
       "bg-danger-100 text-danger-700 dark:bg-danger-900/50 dark:text-danger-300",
     outline:
-      "bg-transparent border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300",
+      "bg-transparent border border-line-strong text-ink",
   };
 
   const dotColors = {
-    default: "bg-slate-500",
-    secondary: "bg-slate-400",
+    default: "bg-ink-subtle",
+    secondary: "bg-ink-subtle",
     primary: "bg-primary-500",
     success: "bg-success-500",
     warning: "bg-warning-500",
     danger: "bg-danger-500",
-    outline: "bg-slate-500",
+    outline: "bg-ink-subtle",
   };
 
   const sizes = {
@@ -107,7 +107,7 @@ export function CurrencyBadge({ currency, className }: CurrencyBadgeProps) {
       className={cn(
         "inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full",
         currencyColors[currency] ||
-          "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+          "bg-muted text-ink",
         className
       )}
     >

@@ -7,7 +7,10 @@ module.exports = {
   ],
   theme: {
     screens: {
-      'sm': '375px',   // Mobile-first: iPhone SE, small Android devices
+      // Tailwind's standard breakpoints: unprefixed classes are the phone layout.
+      // `xs` is for the rare tweak that needs a small-phone threshold.
+      'xs': '375px',
+      'sm': '640px',   // Large phones in landscape, small tablets
       'md': '768px',   // Tablets
       'lg': '1024px',  // Desktops
       'xl': '1280px',  // Wide desktops

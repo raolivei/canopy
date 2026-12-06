@@ -52,7 +52,7 @@ export default function MobileNav() {
   return (
     <>
       {moreOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-[60] lg:hidden">
           <button
             type="button"
             aria-label="Close menu"

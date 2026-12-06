@@ -63,25 +63,25 @@ const variantConfig: Record<
   success: {
     icon: CheckCircle2,
     containerClass:
-      "border-success-200 dark:border-success-800 bg-white dark:bg-slate-900",
+      "border-success-200 dark:border-success-800 bg-surface",
     iconClass: "text-success-500",
   },
   danger: {
     icon: AlertCircle,
     containerClass:
-      "border-danger-200 dark:border-danger-800 bg-white dark:bg-slate-900",
+      "border-danger-200 dark:border-danger-800 bg-surface",
     iconClass: "text-danger-500",
   },
   warning: {
     icon: AlertTriangle,
     containerClass:
-      "border-warning-200 dark:border-warning-800 bg-white dark:bg-slate-900",
+      "border-warning-200 dark:border-warning-800 bg-surface",
     iconClass: "text-warning-500",
   },
   info: {
     icon: Info,
     containerClass:
-      "border-primary-200 dark:border-primary-800 bg-white dark:bg-slate-900",
+      "border-primary-200 dark:border-primary-800 bg-surface",
     iconClass: "text-primary-500",
   },
 };
@@ -119,18 +119,18 @@ function ToastItem({
     >
       <Icon className={cn("w-5 h-5 shrink-0 mt-0.5", config.iconClass)} />
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-slate-900 dark:text-white">
+        <p className="text-sm font-medium text-ink">
           {toast.title}
         </p>
         {toast.description && (
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-sm text-ink-muted mt-0.5">
             {toast.description}
           </p>
         )}
       </div>
       <button
         onClick={() => onRemove(toast.id)}
-        className="shrink-0 p-1 -mr-1 -mt-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+        className="shrink-0 p-1 -mr-1 -mt-1 text-ink-subtle hover:text-ink-muted rounded-md hover:bg-muted transition-colors"
       >
         <X className="w-4 h-4" />
       </button>

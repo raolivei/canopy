@@ -132,12 +132,12 @@ export function Modal({
           >
             <div className="min-w-0 flex-1">
               {title && (
-                <h2 id={titleId} className="sm:text-lg text-base font-semibold text-ink">
+                <h2 id={titleId} className="text-base font-semibold text-ink sm:text-lg">
                   {title}
                 </h2>
               )}
               {description && (
-                <p id={descriptionId} className="sm:text-sm text-xs text-ink-muted mt-1">
+                <p id={descriptionId} className="mt-1 text-sm text-ink-muted">
                   {description}
                 </p>
               )}

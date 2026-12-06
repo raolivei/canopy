@@ -34,13 +34,14 @@ export function FloatingAssistant() {
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0, opacity: 0 }}
-            className="fixed bottom-6 right-6 z-50"
+            // Above the mobile tab bar (h-16 + safe area); bottom-right corner on desktop.
+            className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-50 lg:bottom-6 lg:right-6"
           >
             <motion.button
               whileHover={{ scale: 1.05, rotate: [0, -10, 10, -10, 0] }}
               whileTap={{ scale: 0.95 }}
               onClick={() => setIsOpen(true)}
-              className="group relative w-16 h-16 bg-gradient-to-br from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-white rounded-full shadow-xl hover:shadow-2xl transition-all flex items-center justify-center overflow-hidden"
+              className="group relative h-12 w-12 lg:h-16 lg:w-16 bg-gradient-to-br from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-white rounded-full shadow-xl hover:shadow-2xl transition-all flex items-center justify-center overflow-hidden"
               aria-label="Open AI Assistant (⌘⇧A)"
             >
               {/* Animated background gradient */}
