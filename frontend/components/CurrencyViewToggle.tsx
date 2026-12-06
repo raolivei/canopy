@@ -19,7 +19,6 @@ import {
 } from "@/hooks/useCurrencyView";
 import { useFxRate } from "@/hooks/useFxRate";
 import { AlertTriangle } from "lucide-react";
-import { PrivacyModeToggle } from "@/components/PrivacyModeToggle";
 
 const OPTIONS: { value: CurrencyView; label: string; description: string }[] = [
   { value: "CAD", label: "CAD", description: "Native CAD balances only" },
@@ -50,11 +49,10 @@ export function CurrencyViewToggle({
 
   return (
     <div className={cn("flex flex-col items-start gap-1.5", className)}>
-      <div className="flex flex-wrap items-center gap-2">
       <div
         role="group"
         aria-label="Currency view"
-        className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 shadow-sm"
+        className="inline-flex flex-wrap rounded-lg bg-muted p-0.5"
       >
         {OPTIONS.map((opt) => {
           const active = hydrated && view === opt.value;
@@ -67,18 +65,14 @@ export function CurrencyViewToggle({
               aria-pressed={active}
               className={cn(
                 "px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
-                "focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500",
-                active
-                  ? "bg-emerald-600 text-white shadow"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white",
+                "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                active ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
               )}
             >
               {opt.label}
             </button>
           );
         })}
-      </div>
-      <PrivacyModeToggle showLabel />
       </div>
       {showFxCaption && (
         <FxCaption
@@ -115,14 +109,14 @@ function FxCaption({
   const viewDescription = viewLabel(view);
   if (isLoading && rate == null) {
     return (
-      <p className="text-[11px] text-slate-400 dark:text-slate-500">
+      <p className="text-[11px] text-ink-subtle">
         Loading FX… · Showing {viewDescription}
       </p>
     );
   }
   if (rate == null || error) {
     return (
-      <p className="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
+      <p className="flex items-center gap-1 text-[11px] text-caution">
         <AlertTriangle className="w-3 h-3" />
         FX unavailable — combined views fall back to native balances.
       </p>
@@ -133,8 +127,8 @@ function FxCaption({
       className={cn(
         "text-[11px]",
         isStale
-          ? "text-amber-600 dark:text-amber-400"
-          : "text-slate-400 dark:text-slate-500",
+          ? "text-caution"
+          : "text-ink-subtle",
       )}
     >
       {isStale && <AlertTriangle className="inline w-3 h-3 -mt-0.5 mr-1" />}

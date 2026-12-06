@@ -58,7 +58,8 @@ export function TabsList({ children, className }: TabsListProps) {
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-1 p-1 bg-muted rounded-lg",
+        // Scrolls sideways instead of widening the page when the tabs don't fit.
+        "inline-flex max-w-full items-center gap-1 overflow-x-auto scrollbar-hide p-1 bg-muted rounded-lg",
         className
       )}
       role="tablist"
@@ -92,8 +93,8 @@ export function TabsTrigger({
       disabled={disabled}
       onClick={() => setActiveTab(value)}
       className={cn(
-        "relative px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2",
+        "relative shrink-0 whitespace-nowrap px-3 py-1.5 text-sm font-medium rounded-md transition-colors",
+        "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500",
         "disabled:opacity-50 disabled:cursor-not-allowed",
         isActive
           ? "text-ink"
