@@ -17,8 +17,8 @@ import {
   Info,
 } from "lucide-react";
 import { AccountLabelNotes } from "@/components/import/AccountLabelNotes";
+import { API_BASE as API_URL } from "@/lib/api";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 // ---------------------------------------------------------------------------
 // Response types (mirror backend/models/monarch_import_schemas.py)
