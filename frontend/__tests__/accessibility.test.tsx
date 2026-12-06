@@ -1,5 +1,5 @@
 import React from "react";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { axe, toHaveNoViolations } from "jest-axe";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
@@ -111,9 +111,8 @@ describe("Accessibility Audit", () => {
           <p>Modal content</p>
         </Modal>
       );
-      const dialog = document.querySelector("[role='dialog']");
+      const dialog = screen.getByRole("dialog", { name: "Test Modal" });
       expect(dialog).toHaveAttribute("aria-modal", "true");
-      expect(dialog).toHaveAttribute("aria-labelledby", "modal-title");
       const results = await axe(document.body);
       expect(results).toHaveNoViolations();
     });
@@ -124,8 +123,7 @@ describe("Accessibility Audit", () => {
           <p>Modal content</p>
         </Modal>
       );
-      const closeButton = document.querySelector("[aria-label='Close modal']");
-      expect(closeButton).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
       const results = await axe(document.body);
       expect(results).toHaveNoViolations();
     });

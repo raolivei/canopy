@@ -38,10 +38,10 @@ const typeStyles: Record<InsightType, { bg: string; border: string; icon: React.
     badge: "bg-primary-100 dark:bg-primary-900/50 text-primary-800 dark:text-primary-200",
   },
   neutral: {
-    bg: "bg-slate-50 dark:bg-slate-800/30",
-    border: "border-slate-200 dark:border-slate-700",
-    icon: <TrendingUp className="w-5 h-5 text-slate-600 dark:text-slate-400" />,
-    badge: "bg-slate-100 dark:bg-slate-700/50 text-slate-800 dark:text-slate-200",
+    bg: "bg-muted",
+    border: "border-line",
+    icon: <TrendingUp className="w-5 h-5 text-ink-muted" />,
+    badge: "bg-muted text-ink",
   },
 };
 
@@ -69,11 +69,11 @@ const InsightCard = forwardRef<HTMLDivElement, InsightCardProps>(
             <div className="flex items-start gap-3 flex-1">
               <div className="flex-shrink-0 mt-0.5">{style.icon}</div>
               <div className="flex-1">
-                <CardTitle className="text-base font-semibold text-slate-900 dark:text-white">
+                <CardTitle className="text-base font-semibold text-ink">
                   {title}
                 </CardTitle>
                 {description && (
-                  <CardDescription className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                  <CardDescription className="mt-1 text-sm text-ink-muted">
                     {description}
                   </CardDescription>
                 )}
@@ -90,10 +90,10 @@ const InsightCard = forwardRef<HTMLDivElement, InsightCardProps>(
         <CardContent className="pt-0">
           <div className="space-y-2">
             {metricLabel && (
-              <p className="text-xs text-slate-500 dark:text-slate-400">{metricLabel}</p>
+              <p className="text-xs text-ink-muted">{metricLabel}</p>
             )}
             {subtext && (
-              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="text-sm text-ink-muted leading-relaxed">
                 {subtext}
               </p>
             )}

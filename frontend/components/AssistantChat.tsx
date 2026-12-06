@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { Copy, Check, TrendingUp, DollarSign, PieChart, Calendar } from 'lucide-react';
+import { API_BASE as API_URL } from '@/lib/api';
 
 interface Message {
   id: number;
@@ -31,7 +32,6 @@ export function AssistantChat({ conversationId, onConversationStart }: Assistant
   const [currentConversationId, setCurrentConversationId] = useState<number | undefined>(conversationId);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const API_URL = process.env.NEXT_PUBLIC_API_URL;
 
   const loadConversation = useCallback(
     async (id: number) => {
@@ -44,7 +44,7 @@ export function AssistantChat({ conversationId, onConversationStart }: Assistant
         console.error('Failed to load conversation:', error);
       }
     },
-    [API_URL],
+    [],
   );
 
   useEffect(() => {

@@ -6,6 +6,8 @@ import CommandPalette from "../CommandPalette";
 import { FloatingAssistant } from "../FloatingAssistant";
 import { cn } from "@/utils/cn";
 
+const SIDEBAR_COLLAPSED_KEY = "sidebar-collapsed";
+
 interface PageLayoutProps {
   children: React.ReactNode;
   title?: string;
@@ -24,28 +26,26 @@ export default function PageLayout({
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
+  // The layout owns the collapsed state and passes it to the sidebar, so the
+  // content offset and the sidebar width always agree.
   useEffect(() => {
-    const savedCollapsed = localStorage.getItem("sidebar-collapsed");
-    if (savedCollapsed) {
-      setIsSidebarCollapsed(savedCollapsed === "true");
+    try {
+      setIsSidebarCollapsed(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true");
+    } catch {
+      // Storage unavailable: keep the expanded default.
     }
+  }, []);
 
-    const handleStorageChange = () => {
-      const collapsed = localStorage.getItem("sidebar-collapsed");
-      setIsSidebarCollapsed(collapsed === "true");
-    };
-
-    window.addEventListener("storage", handleStorageChange);
-    
-    const interval = setInterval(() => {
-      const collapsed = localStorage.getItem("sidebar-collapsed");
-      setIsSidebarCollapsed(collapsed === "true");
-    }, 100);
-
-    return () => {
-      window.removeEventListener("storage", handleStorageChange);
-      clearInterval(interval);
-    };
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+      } catch {
+        // In-memory toggle still works.
+      }
+      return next;
+    });
   }, []);
 
   const handleCommandPaletteOpen = useCallback(() => {
@@ -74,25 +74,36 @@ export default function PageLayout({
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       </Head>
 
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-md"
+      >
+        Skip to content
+      </a>
+      <div className="min-h-screen bg-canvas">
         {/* Sidebar - Hidden on mobile */}
         <div className="hidden lg:block">
-          <Sidebar onCommandPaletteOpen={handleCommandPaletteOpen} />
+          <Sidebar
+            collapsed={isSidebarCollapsed}
+            onToggleCollapsed={toggleSidebar}
+            onCommandPaletteOpen={handleCommandPaletteOpen}
+          />
         </div>
 
         {/* Main Content */}
         <main
+          id="main-content"
           className={cn(
-            "min-h-screen transition-all duration-200",
-            "pb-20 lg:pb-0",
-            isSidebarCollapsed ? "lg:pl-16" : "lg:pl-60",
+            "min-h-screen transition-[padding] duration-200",
+            "pb-24 lg:pb-0",
+            isSidebarCollapsed ? "lg:pl-[var(--sidebar-collapsed)]" : "lg:pl-[var(--sidebar-width)]",
             className
           )}
         >
           <div
             className={cn(
-              "p-4 lg:p-8",
-              !fullWidth && "max-w-7xl mx-auto"
+              "px-4 py-5 sm:px-6 lg:px-10 lg:py-8",
+              !fullWidth && "mx-auto max-w-7xl"
             )}
           >
             {children}
@@ -132,16 +143,16 @@ export function PageHeader({
     <div className={cn("mb-6 lg:mb-8", className)}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink lg:text-[28px]">
             {title}
           </h1>
           {description && (
-            <p className="mt-1 text-slate-500 dark:text-slate-400">
+            <p className="mt-1 max-w-2xl text-sm text-ink-muted sm:text-[15px]">
               {description}
             </p>
           )}
         </div>
-        {actions && <div className="flex items-center gap-3">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
     </div>
   );

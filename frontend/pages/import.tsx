@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import PageLayout, { PageHeader } from '../components/layout/PageLayout';
 import { Card, CardContent } from '../components/ui/Card';
-import { Upload, UploadCloud, FileSpreadsheet, Wallet, Sparkles, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Upload, UploadCloud, Wallet, Sparkles, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/router';
 
@@ -38,16 +38,6 @@ const IMPORT_OPTIONS: ImportOption[] = [
     gradient: 'bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-blue-900/20 dark:to-cyan-900/20',
     features: ['Transactions CSV', 'Balances CSV', 'Category mapping', 'Multi-account'],
     path: '/portfolio/monarch-import',
-  },
-  {
-    id: 'csv',
-    name: 'Bank CSV',
-    description: 'Import transactions from any bank CSV file with flexible column mapping',
-    icon: FileSpreadsheet,
-    color: 'from-green-500 to-emerald-500',
-    gradient: 'bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20',
-    features: ['Generic CSV', 'Column mapping', 'Multiple formats', 'Date parsing'],
-    path: '/import/csv',
   },
   {
     id: 'snapshot',

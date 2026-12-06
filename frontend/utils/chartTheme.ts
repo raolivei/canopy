@@ -1,39 +1,45 @@
+/**
+ * Chart styling from the design tokens in styles/globals.css.
+ *
+ * Every colour is a CSS variable reference (`rgb(var(--chart-1))`). Tooltip
+ * styles are HTML and SVG presentation attributes accept `var()`, so charts
+ * follow the light/dark theme the moment `.dark` toggles, with no re-render.
+ * The `isDarkMode` parameters are kept for existing call sites and ignored.
+ */
+
+const token = (name: string, alpha?: number) =>
+  alpha === undefined ? `rgb(var(--${name}))` : `rgb(var(--${name}) / ${alpha})`;
+
 export const CHART_COLORS = {
-  primary: "#14b8a6",
-  primaryDark: "#0d9488",
-  accent: "#6366f1",
-  success: "#10b981",
-  successDark: "#059669",
-  warning: "#f59e0b",
-  danger: "#ef4444",
-  purple: "#8b5cf6",
-  pink: "#ec4899",
-  cyan: "#06b6d4",
-  blue: "#3b82f6",
-  orange: "#f97316",
+  primary: token("chart-1"),
+  primaryDark: token("brand-strong"),
+  accent: token("chart-2"),
+  success: token("positive"),
+  successDark: token("positive"),
+  warning: token("chart-3"),
+  danger: token("negative"),
+  purple: token("chart-7"),
+  pink: token("chart-5"),
+  cyan: token("chart-4"),
+  blue: token("chart-4"),
+  orange: token("chart-3"),
+  muted: token("chart-8"),
 } as const;
 
+/** Series colours in order of use. */
 export const CHART_PALETTE = [
-  CHART_COLORS.primary,
-  CHART_COLORS.accent,
-  CHART_COLORS.success,
-  CHART_COLORS.warning,
-  CHART_COLORS.danger,
-  CHART_COLORS.purple,
-  CHART_COLORS.pink,
-  CHART_COLORS.cyan,
+  token("chart-1"),
+  token("chart-2"),
+  token("chart-3"),
+  token("chart-4"),
+  token("chart-5"),
+  token("chart-6"),
+  token("chart-7"),
+  token("chart-8"),
 ] as const;
 
-export const ALLOCATION_PALETTE = [
-  CHART_COLORS.blue,
-  CHART_COLORS.success,
-  CHART_COLORS.warning,
-  CHART_COLORS.purple,
-  CHART_COLORS.primary,
-  CHART_COLORS.pink,
-  CHART_COLORS.cyan,
-  CHART_COLORS.orange,
-] as const;
+/** Allocation donuts use the same ordered palette. */
+export const ALLOCATION_PALETTE = CHART_PALETTE;
 
 export function getGradientDef(id: string, color: string, opacity = 0.3) {
   return {
@@ -44,51 +50,43 @@ export function getGradientDef(id: string, color: string, opacity = 0.3) {
   };
 }
 
-export const tooltipStyle = {
-  light: {
-    backgroundColor: "#ffffff",
-    border: "1px solid #e2e8f0",
-    borderRadius: "10px",
-    boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
-    padding: "12px",
-    fontSize: "13px",
-  },
-  dark: {
-    backgroundColor: "#0f172a",
-    border: "1px solid #1e293b",
-    borderRadius: "10px",
-    boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.3)",
-    padding: "12px",
-    fontSize: "13px",
-    color: "#f1f5f9",
-  },
+const tooltip = {
+  backgroundColor: token("surface"),
+  border: `1px solid ${token("line")}`,
+  borderRadius: "10px",
+  boxShadow: "0 8px 24px -6px rgb(0 0 0 / 0.18)",
+  padding: "10px 12px",
+  fontSize: "13px",
+  color: token("ink"),
 } as const;
 
-export function getTooltipStyle(isDarkMode: boolean) {
-  return isDarkMode ? tooltipStyle.dark : tooltipStyle.light;
+export const tooltipStyle = { light: tooltip, dark: tooltip } as const;
+
+export function getTooltipStyle(_isDarkMode?: boolean) {
+  return tooltip;
 }
 
 export const gridStyle = {
   strokeDasharray: "3 3",
-  light: { stroke: "#e2e8f0" },
-  dark: { stroke: "#1e293b" },
+  light: { stroke: token("line") },
+  dark: { stroke: token("line") },
 } as const;
 
-export function getGridProps(isDarkMode: boolean) {
+export function getGridProps(_isDarkMode?: boolean) {
   return {
     strokeDasharray: gridStyle.strokeDasharray,
-    stroke: isDarkMode ? gridStyle.dark.stroke : gridStyle.light.stroke,
+    stroke: token("line"),
+    vertical: false,
   };
 }
 
-export const axisStyle = {
-  light: { fill: "#64748b", fontSize: 12 },
-  dark: { fill: "#94a3b8", fontSize: 12 },
-} as const;
+const axisTick = { fill: token("ink-subtle"), fontSize: 12 } as const;
 
-export function getAxisProps(isDarkMode: boolean) {
+export const axisStyle = { light: axisTick, dark: axisTick } as const;
+
+export function getAxisProps(_isDarkMode?: boolean) {
   return {
-    tick: isDarkMode ? axisStyle.dark : axisStyle.light,
+    tick: axisTick,
     tickLine: false,
     axisLine: false,
   };

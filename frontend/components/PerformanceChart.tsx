@@ -8,6 +8,7 @@ import {
   getAxisProps,
   isDarkMode as checkDarkMode,
 } from "@/utils/chartTheme";
+import { useMoney } from "@/hooks/useMoney";
 
 interface PerformancePoint {
   date: string;
@@ -31,15 +32,6 @@ const PERIODS = [
   { value: "all", label: "All" },
 ];
 
-function formatCurrency(value: number, currency: string = "CAD"): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString("en-US", {
     month: "short",
@@ -48,6 +40,7 @@ function formatDate(dateStr: string): string {
 }
 
 export default function PerformanceChart({ data, currency = "CAD", onPeriodChange }: PerformanceChartProps) {
+  const { fmt: formatCurrency } = useMoney();
   const [selectedPeriod, setSelectedPeriod] = useState("30d");
 
   const handlePeriodChange = (period: string) => {

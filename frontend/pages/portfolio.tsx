@@ -34,8 +34,8 @@ import {
   viewCurrency,
 } from "@/hooks/useCurrencyView";
 import { useFxRate } from "@/hooks/useFxRate";
+import { API_BASE as API_URL } from "@/lib/api";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 interface PortfolioSummary {
   total_value: number | null;

@@ -1,4 +1,17 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+/*
+ * Canopy design tokens.
+ *
+ * Colours are CSS variables holding RGB channels, so Tailwind can apply
+ * opacity (`bg-surface/80`) and charts can read the same values at runtime
+ * (`utils/chartTheme.ts`). `.dark` on <html> swaps the whole palette; the
+ * no-flash script in `pages/_document.tsx` sets it before first paint.
+ *
+ *   canvas   page background            ink          primary text
+ *   surface  cards, panels, nav         ink-muted    secondary text
+ *   muted    hover rows, segmented bg   ink-subtle   labels, axes
+ *   line     hairline borders           brand        accent (forest green)
+ *   positive gains / inflows            negative     losses / outflows
+ */
 
 @tailwind base;
 @tailwind components;
@@ -6,31 +19,83 @@
 
 @layer base {
   :root {
+    --canvas: 246 247 244;
+    --surface: 255 255 255;
+    --muted: 239 241 237;
+    --line: 226 229 223;
+    --line-strong: 203 208 200;
+    --ink: 21 27 24;
+    --ink-muted: 77 87 81;
+    --ink-subtle: 120 129 123;
+    --brand: 42 111 79;
+    --brand-strong: 29 72 54;
+    --brand-soft: 228 240 232;
+    --positive: 4 120 87;
+    --negative: 190 18 60;
+    --caution: 180 83 9;
+    /* Chart series, in order of use */
+    --chart-1: 42 111 79;
+    --chart-2: 99 102 241;
+    --chart-3: 217 119 6;
+    --chart-4: 14 165 233;
+    --chart-5: 219 39 119;
+    --chart-6: 132 204 22;
+    --chart-7: 124 58 237;
+    --chart-8: 100 116 139;
+
     --radius-sm: 6px;
     --radius-md: 10px;
     --radius-lg: 14px;
     --radius-xl: 20px;
-    --sidebar-width: 240px;
-    --sidebar-collapsed: 64px;
+    --sidebar-width: 248px;
+    --sidebar-collapsed: 68px;
+  }
+
+  .dark {
+    --canvas: 11 14 13;
+    --surface: 19 23 21;
+    --muted: 28 33 31;
+    --line: 39 45 42;
+    --line-strong: 58 66 62;
+    --ink: 236 240 237;
+    --ink-muted: 170 179 174;
+    --ink-subtle: 122 132 127;
+    --brand: 125 211 167;
+    --brand-strong: 167 230 196;
+    --brand-soft: 22 44 34;
+    --positive: 52 211 153;
+    --negative: 251 113 133;
+    --caution: 251 191 36;
+    --chart-1: 125 211 167;
+    --chart-2: 165 180 252;
+    --chart-3: 251 191 36;
+    --chart-4: 125 211 252;
+    --chart-5: 244 114 182;
+    --chart-6: 190 242 100;
+    --chart-7: 196 181 253;
+    --chart-8: 148 163 184;
   }
 
   * {
-    @apply border-slate-200 dark:border-slate-800;
+    @apply border-line;
   }
 
   html {
     @apply scroll-smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
-    @apply font-sans antialiased;
-    @apply bg-slate-50 dark:bg-slate-950;
-    @apply text-slate-900 dark:text-slate-50;
+    @apply font-sans antialiased bg-canvas text-ink;
+    font-feature-settings: "cv11", "ss01";
   }
 
-  /* Custom scrollbar - minimal style */
   ::-webkit-scrollbar {
     @apply w-2 h-2;
   }
@@ -40,269 +105,48 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    @apply bg-slate-300 dark:bg-slate-700 rounded-full;
-    @apply hover:bg-slate-400 dark:hover:bg-slate-600;
-    transition: background-color 150ms ease;
+    @apply bg-line-strong rounded-full;
   }
 
-  /* Firefox scrollbar */
   * {
     scrollbar-width: thin;
-    scrollbar-color: theme('colors.slate.300') transparent;
+    scrollbar-color: rgb(var(--line-strong)) transparent;
   }
 
-  .dark * {
-    scrollbar-color: theme('colors.slate.700') transparent;
-  }
-
-  /* Selection */
   ::selection {
-    @apply bg-primary-200 dark:bg-primary-800/50 text-slate-900 dark:text-slate-50;
+    @apply bg-brand-soft text-ink;
   }
 
-  /* Focus outline */
   :focus-visible {
-    @apply outline-none ring-2 ring-primary-500 ring-offset-2 ring-offset-white dark:ring-offset-slate-950;
+    @apply outline-none ring-2 ring-brand ring-offset-2 ring-offset-canvas;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
 @layer components {
-  /* ===== Cards ===== */
-  .card {
-    @apply bg-white dark:bg-slate-900 rounded-lg;
-    @apply border border-slate-200 dark:border-slate-800;
-    @apply transition-all duration-150 ease-smooth;
-  }
-
-  .card-elevated {
-    @apply card shadow-sm hover:shadow-md;
-  }
-
-  .card-interactive {
-    @apply card-elevated cursor-pointer;
-    @apply hover:border-slate-300 dark:hover:border-slate-700;
-    @apply active:scale-[0.99];
-  }
-
-  .card-highlight {
-    @apply card;
-    @apply bg-gradient-to-br from-primary-50 to-primary-100/50;
-    @apply dark:from-primary-950/50 dark:to-primary-900/30;
-    @apply border-primary-200 dark:border-primary-800;
-  }
-
-  /* ===== Buttons ===== */
-  .btn {
-    @apply inline-flex items-center justify-center gap-2;
-    @apply font-medium rounded-md;
-    @apply transition-all duration-150 ease-smooth;
-    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2;
-    @apply disabled:opacity-50 disabled:cursor-not-allowed;
-    @apply active:scale-[0.98];
-  }
-
-  .btn-sm {
-    @apply btn px-3 py-1.5 text-sm;
-  }
-
-  .btn-md {
-    @apply btn px-4 py-2 text-sm;
-  }
-
-  .btn-lg {
-    @apply btn px-6 py-3 text-base;
-  }
-
-  .btn-primary {
-    @apply bg-primary-600 text-white;
-    @apply hover:bg-primary-700;
-    @apply focus-visible:ring-primary-500;
-    @apply shadow-sm hover:shadow;
-  }
-
-  .btn-secondary {
-    @apply bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300;
-    @apply border border-slate-300 dark:border-slate-700;
-    @apply hover:bg-slate-50 dark:hover:bg-slate-800;
-    @apply hover:border-slate-400 dark:hover:border-slate-600;
-    @apply focus-visible:ring-slate-500;
-  }
-
-  .btn-ghost {
-    @apply text-slate-600 dark:text-slate-400;
-    @apply hover:bg-slate-100 dark:hover:bg-slate-800;
-    @apply hover:text-slate-900 dark:hover:text-slate-100;
-    @apply focus-visible:ring-slate-500;
-  }
-
-  .btn-danger {
-    @apply bg-danger-600 text-white;
-    @apply hover:bg-danger-700;
-    @apply focus-visible:ring-danger-500;
-  }
-
-  .btn-success {
-    @apply bg-success-600 text-white;
-    @apply hover:bg-success-700;
-    @apply focus-visible:ring-success-500;
-  }
-
-  /* ===== Inputs ===== */
-  .input {
-    @apply w-full px-3 py-2 text-sm;
-    @apply bg-white dark:bg-slate-900;
-    @apply border border-slate-300 dark:border-slate-700 rounded-md;
-    @apply text-slate-900 dark:text-slate-100;
-    @apply placeholder:text-slate-400 dark:placeholder:text-slate-500;
-    @apply transition-colors duration-150;
-    @apply focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500;
-    @apply disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-slate-800;
-  }
-
-  .input-lg {
-    @apply input px-4 py-3 text-base;
-  }
-
-  .input-error {
-    @apply border-danger-500 focus:ring-danger-500 focus:border-danger-500;
-  }
-
-  .label {
-    @apply block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5;
-  }
-
-  .helper-text {
-    @apply text-xs text-slate-500 dark:text-slate-400 mt-1;
-  }
-
-  .error-text {
-    @apply text-xs text-danger-600 dark:text-danger-400 mt-1;
-  }
-
-  /* ===== Badges ===== */
-  .badge {
-    @apply inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full;
-  }
-
-  .badge-default {
-    @apply badge bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300;
-  }
-
-  .badge-primary {
-    @apply badge bg-primary-100 text-primary-700 dark:bg-primary-900/50 dark:text-primary-300;
-  }
-
-  .badge-success {
-    @apply badge bg-success-100 text-success-700 dark:bg-success-900/50 dark:text-success-300;
-  }
-
-  .badge-warning {
-    @apply badge bg-warning-100 text-warning-700 dark:bg-warning-900/50 dark:text-warning-300;
-  }
-
-  .badge-danger {
-    @apply badge bg-danger-100 text-danger-700 dark:bg-danger-900/50 dark:text-danger-300;
-  }
-
-  /* ===== Typography ===== */
-  .heading-1 {
-    @apply text-4xl font-semibold tracking-tight text-slate-900 dark:text-white;
-  }
-
-  .heading-2 {
-    @apply text-2xl font-semibold tracking-tight text-slate-900 dark:text-white;
-  }
-
-  .heading-3 {
-    @apply text-lg font-semibold text-slate-900 dark:text-white;
-  }
-
-  .text-muted {
-    @apply text-slate-500 dark:text-slate-400;
-  }
-
-  .text-subtle {
-    @apply text-slate-400 dark:text-slate-500;
-  }
-
-  /* ===== Metric Display ===== */
-  .metric-value {
-    @apply text-3xl font-semibold tracking-tight text-slate-900 dark:text-white;
-  }
-
-  .metric-value-lg {
-    @apply text-4xl md:text-5xl font-semibold tracking-tight text-slate-900 dark:text-white;
-  }
-
-  .metric-label {
-    @apply text-sm font-medium text-slate-500 dark:text-slate-400;
-  }
-
-  .metric-change-positive {
-    @apply text-sm font-medium text-success-600 dark:text-success-400;
-  }
-
-  .metric-change-negative {
-    @apply text-sm font-medium text-danger-600 dark:text-danger-400;
-  }
-
-  /* ===== Tables ===== */
-  .table-header {
-    @apply text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider;
-  }
-
-  .table-cell {
-    @apply px-4 py-3 text-sm text-slate-700 dark:text-slate-300;
-  }
-
-  .table-row {
-    @apply border-b border-slate-100 dark:border-slate-800 last:border-0;
-    @apply hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors;
-  }
-
-  /* ===== Navigation ===== */
-  .nav-item {
-    @apply flex items-center gap-3 px-3 py-2 rounded-md;
-    @apply text-sm font-medium text-slate-600 dark:text-slate-400;
-    @apply hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100;
-    @apply transition-colors duration-150;
-  }
-
-  .nav-item-active {
-    @apply nav-item;
-    @apply bg-primary-50 dark:bg-primary-950/50;
-    @apply text-primary-700 dark:text-primary-300;
-    @apply hover:bg-primary-100 dark:hover:bg-primary-900/50;
-  }
-
-  /* ===== Overlays ===== */
-  .overlay {
-    @apply fixed inset-0 bg-black/50 backdrop-blur-sm;
-    @apply animate-fade-in;
-  }
-
-  .modal {
-    @apply bg-white dark:bg-slate-900 rounded-xl shadow-xl;
-    @apply border border-slate-200 dark:border-slate-800;
-    @apply animate-scale-in;
-  }
-
-  /* ===== Skeleton Loading ===== */
-  .skeleton {
-    @apply bg-slate-200 dark:bg-slate-800 rounded animate-pulse;
-  }
-
   .skeleton-shimmer {
-    @apply relative overflow-hidden bg-slate-200 dark:bg-slate-800 rounded;
+    @apply relative overflow-hidden bg-muted rounded;
   }
 
   .skeleton-shimmer::after {
     @apply absolute inset-0;
-    content: '';
+    content: "";
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(255, 255, 255, 0.2) 50%,
+      rgba(255, 255, 255, 0.35) 50%,
       transparent 100%
     );
     animation: shimmer 2s infinite;
@@ -316,111 +160,20 @@
       transparent 100%
     );
   }
-
-  /* ===== Dividers ===== */
-  .divider {
-    @apply border-t border-slate-200 dark:border-slate-800;
-  }
-
-  .divider-vertical {
-    @apply border-l border-slate-200 dark:border-slate-800 h-full;
-  }
-
-  /* ===== Focus Ring ===== */
-  .focus-ring {
-    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2;
-    @apply focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950;
-  }
-
-  /* ===== Tabs ===== */
-  .tab {
-    @apply px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400;
-    @apply border-b-2 border-transparent;
-    @apply hover:text-slate-900 dark:hover:text-slate-100;
-    @apply transition-colors duration-150;
-  }
-
-  .tab-active {
-    @apply tab text-primary-600 dark:text-primary-400;
-    @apply border-primary-600 dark:border-primary-400;
-  }
-
-  /* ===== Tooltips ===== */
-  .tooltip {
-    @apply absolute z-50 px-2 py-1 text-xs font-medium;
-    @apply bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900;
-    @apply rounded shadow-lg;
-    @apply animate-fade-in;
-  }
-
-  /* ===== Page Layout ===== */
-  .page-container {
-    @apply min-h-screen bg-slate-50 dark:bg-slate-950;
-  }
-
-  .page-content {
-    @apply flex-1 p-6 lg:p-8;
-  }
-
-  .page-header {
-    @apply mb-6 lg:mb-8;
-  }
-
-  .page-title {
-    @apply text-2xl lg:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white;
-  }
-
-  .page-description {
-    @apply mt-1 text-slate-500 dark:text-slate-400;
-  }
-
-  /* ===== Grid Layouts ===== */
-  .grid-stats {
-    @apply grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6;
-  }
-
-  .grid-cards {
-    @apply grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-6;
-  }
-
-  /* ===== Animation Classes ===== */
-  .stagger-1 { animation-delay: 30ms; }
-  .stagger-2 { animation-delay: 60ms; }
-  .stagger-3 { animation-delay: 90ms; }
-  .stagger-4 { animation-delay: 120ms; }
-  .stagger-5 { animation-delay: 150ms; }
-  .stagger-6 { animation-delay: 180ms; }
-
-  /* ===== Scrollable Areas ===== */
-  .scroll-area {
-    @apply overflow-auto;
-    scrollbar-gutter: stable;
-  }
-
-  .scroll-area-x {
-    @apply overflow-x-auto overflow-y-hidden;
-  }
-
-  /* ===== Empty States ===== */
-  .empty-state {
-    @apply flex flex-col items-center justify-center py-12 text-center;
-  }
-
-  .empty-state-icon {
-    @apply w-12 h-12 text-slate-300 dark:text-slate-600 mb-4;
-  }
-
-  .empty-state-title {
-    @apply text-lg font-medium text-slate-900 dark:text-white mb-1;
-  }
-
-  .empty-state-description {
-    @apply text-sm text-slate-500 dark:text-slate-400 max-w-sm;
-  }
 }
 
 @layer utilities {
-  /* Hide scrollbar but keep functionality */
+  /* Figures line up in columns and don't jitter while values change. */
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum", "cv11", "ss01";
+  }
+
+  /* Keeps the mobile bar above the iOS home indicator. */
+  .safe-area-pb {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
@@ -428,30 +181,5 @@
 
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
-  }
-
-  /* Truncate with ellipsis */
-  .truncate-2 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .truncate-3 {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  /* Glass effect */
-  .glass {
-    @apply bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl;
-  }
-
-  /* Gradient text */
-  .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-primary-600 to-primary-400;
   }
 }
