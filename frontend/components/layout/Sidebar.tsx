@@ -1,11 +1,12 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { ChevronLeft, Moon, Sun, Command, Eye, EyeOff } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { ChevronsLeft, ChevronsRight, Eye, EyeOff, Moon, Search, Sun } from "lucide-react";
+
 import { cn } from "@/utils/cn";
 import { usePrivacyMode } from "@/hooks/usePrivacyMode";
+import { useTheme } from "@/hooks/useTheme";
 import {
   useWorkspace,
   workspaceForPath,
@@ -13,20 +14,22 @@ import {
   workspaceRequiredByPath,
   type Workspace,
 } from "@/hooks/useWorkspace";
-import { navigationFor, navItemIsActive } from "./navigation";
+import { navItemIsActive, sectionsFor } from "./navigation";
 import { WorkspaceSwitch } from "./WorkspaceSwitch";
 
-
 interface SidebarProps {
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
   onCommandPaletteOpen?: () => void;
 }
 
-export default function Sidebar({ onCommandPaletteOpen }: SidebarProps) {
+const footerButton =
+  "flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-muted hover:text-ink";
+
+export default function Sidebar({ collapsed = false, onToggleCollapsed, onCommandPaletteOpen }: SidebarProps) {
   const router = useRouter();
-  const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
   const { privacyMode, togglePrivacyMode, hydrated: privacyHydrated } = usePrivacyMode();
+  const { resolvedTheme, toggleTheme, hydrated: themeHydrated } = useTheme();
   const { workspace, setWorkspace, hydrated: workspaceHydrated } = useWorkspace();
 
   // The route decides the workspace, once per navigation. Reacting to the
@@ -45,257 +48,146 @@ export default function Sidebar({ onCommandPaletteOpen }: SidebarProps) {
     }
   };
 
-  const navigation = navigationFor(workspace);
-
-  useEffect(() => {
-    setIsMounted(true);
-    const savedCollapsed = localStorage.getItem("sidebar-collapsed");
-    if (savedCollapsed) {
-      setIsCollapsed(savedCollapsed === "true");
-    }
-    
-    const isDark = document.documentElement.classList.contains("dark");
-    setIsDarkMode(isDark);
-  }, []);
-
-  const toggleCollapsed = () => {
-    const newValue = !isCollapsed;
-    setIsCollapsed(newValue);
-    localStorage.setItem("sidebar-collapsed", String(newValue));
-  };
-
-  const toggleDarkMode = () => {
-    const newValue = !isDarkMode;
-    setIsDarkMode(newValue);
-    if (newValue) {
-      document.documentElement.classList.add("dark");
-      localStorage.setItem("darkMode", "true");
-    } else {
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("darkMode", "false");
-    }
-  };
-
-  if (!isMounted) {
-    return null;
-  }
+  const hidden = privacyHydrated && privacyMode;
+  const dark = themeHydrated && resolvedTheme === "dark";
 
   return (
-    <>
-      {/* Sidebar */}
-      <motion.aside
-        initial={false}
-        animate={{ width: isCollapsed ? 64 : 240 }}
-        transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-        className={cn(
-          "fixed left-0 top-0 h-full z-40",
-          "bg-white dark:bg-slate-900",
-          "border-r border-slate-200 dark:border-slate-800",
-          "flex flex-col"
-        )}
-      >
-        {/* Header */}
-        <div className="h-16 flex items-center justify-between px-4 border-b border-slate-100 dark:border-slate-800">
-          <AnimatePresence mode="wait">
-            {!isCollapsed ? (
-              <motion.div
-                key="full-logo"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-              >
-                <Link
-                  href="/"
-                  aria-label="Canopy home"
-                  className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                >
-                  <Image
-                    src="/brand/canopy-icon.svg"
-                    alt="Canopy"
-                    width={32}
-                    height={32}
-                    className="w-8 h-8 rounded-lg"
-                  />
-                  <span className="font-semibold text-slate-900 dark:text-white">
-                    Canopy
-                  </span>
-                </Link>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="icon-logo"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
-                className="mx-auto"
-              >
-                <Link
-                  href="/"
-                  aria-label="Canopy home"
-                  className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                >
-                  <Image
-                    src="/brand/canopy-icon.svg"
-                    alt="Canopy"
-                    width={32}
-                    height={32}
-                    className="w-8 h-8 rounded-lg"
-                  />
-                </Link>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          
-          {!isCollapsed && (
-            <button
-              onClick={toggleCollapsed}
-              className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors"
-              title="Collapse sidebar"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        {/* Workspace */}
-        <div className={cn("px-3 pt-3", onCommandPaletteOpen ? "pb-1" : "pb-2")}>
-          <WorkspaceSwitch workspace={workspace} onChange={changeWorkspace} collapsed={isCollapsed} />
-        </div>
-
-        {/* Command Palette Trigger */}
-        {onCommandPaletteOpen && (
-          <div className="px-3 py-2">
-            <button
-              onClick={onCommandPaletteOpen}
-              className={cn(
-                "w-full flex items-center gap-2 px-3 py-2 rounded-md",
-                "text-sm text-slate-500 dark:text-slate-400",
-                "bg-slate-100 dark:bg-slate-800",
-                "hover:bg-slate-200 dark:hover:bg-slate-700",
-                "transition-colors"
-              )}
-            >
-              <Command className="w-4 h-4" />
-              {!isCollapsed && (
-                <>
-                  <span className="flex-1 text-left">Search...</span>
-                  <kbd className="text-xs bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-                    ⌘K
-                  </kbd>
-                </>
-              )}
-            </button>
-          </div>
-        )}
-
-        {/* Navigation */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {navigation.map((item) => {
-            const isActive = navItemIsActive(router.pathname, item.href);
-            const Icon = item.icon;
-
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={cn(
-                  "group flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors",
-                  isActive
-                    ? "bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-300"
-                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100"
-                )}
-                title={isCollapsed ? item.name : undefined}
-              >
-                <Icon
-                  className={cn(
-                    "w-5 h-5 shrink-0",
-                    isActive
-                      ? "text-primary-600 dark:text-primary-400"
-                      : "text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-400"
-                  )}
-                />
-                <AnimatePresence mode="wait">
-                  {!isCollapsed && (
-                    <motion.span
-                      initial={{ opacity: 0, width: 0 }}
-                      animate={{ opacity: 1, width: "auto" }}
-                      exit={{ opacity: 0, width: 0 }}
-                      transition={{ duration: 0.15 }}
-                      className="truncate"
-                    >
-                      {item.name}
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Footer */}
-        <div className="px-3 py-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+    <aside
+      aria-label="Sidebar"
+      className={cn(
+        "fixed left-0 top-0 z-40 flex h-full flex-col border-r border-line bg-surface",
+        "transition-[width] duration-200 ease-smooth",
+        collapsed ? "w-sidebar-collapsed" : "w-sidebar",
+      )}
+    >
+      {/* Brand */}
+      <div className={cn("flex h-16 items-center px-4", collapsed ? "justify-center" : "justify-between")}>
+        <Link
+          href="/"
+          aria-label="Canopy home"
+          className="flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          <Image src="/brand/canopy-icon.svg" alt="" width={28} height={28} className="h-7 w-7 rounded-lg" />
+          {!collapsed && <span className="text-[15px] font-semibold tracking-tight text-ink">Canopy</span>}
+        </Link>
+        {!collapsed && onToggleCollapsed && (
           <button
             type="button"
-            onClick={togglePrivacyMode}
-            className={cn(
-              "w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium",
-              "text-slate-600 dark:text-slate-400",
-              "hover:bg-slate-100 dark:hover:bg-slate-800",
-              "transition-colors",
-              privacyHydrated && privacyMode && "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200",
-            )}
-            title={privacyHydrated && privacyMode ? "Show amounts" : "Hide amounts (privacy)"}
+            onClick={onToggleCollapsed}
+            className="rounded-md p-1.5 text-ink-subtle transition-colors hover:bg-muted hover:text-ink"
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
           >
-            {privacyHydrated && privacyMode ? (
-              <EyeOff className="w-5 h-5 text-slate-400 dark:text-slate-500" />
-            ) : (
-              <Eye className="w-5 h-5 text-slate-400 dark:text-slate-500" />
-            )}
-            {!isCollapsed && (
-              <span>{privacyHydrated && privacyMode ? "Show amounts" : "Hide amounts"}</span>
-            )}
+            <ChevronsLeft className="h-4 w-4" />
           </button>
+        )}
+      </div>
 
-          {/* Dark Mode Toggle */}
+      {/* Workspace + search */}
+      <div className="space-y-2 px-3 pb-2">
+        <WorkspaceSwitch workspace={workspace} onChange={changeWorkspace} collapsed={collapsed} />
+        {onCommandPaletteOpen && (
           <button
-            onClick={toggleDarkMode}
+            type="button"
+            onClick={onCommandPaletteOpen}
+            aria-label="Search and commands"
             className={cn(
-              "w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium",
-              "text-slate-600 dark:text-slate-400",
-              "hover:bg-slate-100 dark:hover:bg-slate-800",
-              "transition-colors"
+              "flex w-full items-center gap-2 rounded-md border border-line px-2.5 py-1.5 text-sm text-ink-subtle",
+              "transition-colors hover:border-line-strong hover:text-ink-muted",
+              collapsed && "justify-center",
             )}
-            title={isCollapsed ? (isDarkMode ? "Light mode" : "Dark mode") : undefined}
           >
-            {isDarkMode ? (
-              <Sun className="w-5 h-5 text-slate-400 dark:text-slate-500" />
-            ) : (
-              <Moon className="w-5 h-5 text-slate-400" />
-            )}
-            {!isCollapsed && (
-              <span>{isDarkMode ? "Light mode" : "Dark mode"}</span>
+            <Search className="h-4 w-4 shrink-0" />
+            {!collapsed && (
+              <>
+                <span className="flex-1 text-left">Search</span>
+                <kbd className="rounded border border-line bg-muted px-1.5 py-0.5 font-sans text-[11px] text-ink-subtle">
+                  ⌘K
+                </kbd>
+              </>
             )}
           </button>
+        )}
+      </div>
 
-          {/* Expand Button (when collapsed) */}
-          {isCollapsed && (
-            <button
-              onClick={toggleCollapsed}
-              className={cn(
-                "w-full flex items-center justify-center px-3 py-2 rounded-md",
-                "text-slate-400 hover:text-slate-600 dark:hover:text-slate-300",
-                "hover:bg-slate-100 dark:hover:bg-slate-800",
-                "transition-colors"
-              )}
-              title="Expand sidebar"
-            >
-              <ChevronLeft className="w-5 h-5 rotate-180" />
-            </button>
-          )}
-        </div>
-      </motion.aside>
-    </>
+      {/* Navigation */}
+      <nav aria-label={`${workspace === "tax" ? "Tax" : "Wallet"} navigation`} className="flex-1 overflow-y-auto px-3 py-2">
+        {sectionsFor(workspace).map((section, index) => (
+          <div key={section.title ?? `section-${index}`} className={cn(index > 0 && "mt-5")}>
+            {section.title &&
+              (collapsed ? (
+                <div className="mx-2 mb-2 border-t border-line" aria-hidden="true" />
+              ) : (
+                <p className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+                  {section.title}
+                </p>
+              ))}
+            <ul className="space-y-0.5">
+              {section.items.map((item) => {
+                const active = navItemIsActive(router.pathname, item.href);
+                const Icon = item.icon;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      title={collapsed ? item.name : undefined}
+                      className={cn(
+                        "group flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
+                        collapsed && "justify-center",
+                        active ? "bg-brand-soft text-brand-strong" : "text-ink-muted hover:bg-muted hover:text-ink",
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "h-[18px] w-[18px] shrink-0",
+                          active ? "text-brand" : "text-ink-subtle group-hover:text-ink-muted",
+                        )}
+                        aria-hidden="true"
+                      />
+                      {collapsed ? <span className="sr-only">{item.name}</span> : <span className="truncate">{item.name}</span>}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      {/* Preferences */}
+      <div className="space-y-0.5 border-t border-line px-3 py-3">
+        <button
+          type="button"
+          onClick={togglePrivacyMode}
+          aria-pressed={hidden}
+          className={cn(footerButton, collapsed && "justify-center", hidden && "text-brand-strong")}
+          title={hidden ? "Show amounts" : "Hide amounts"}
+        >
+          {hidden ? <EyeOff className="h-[18px] w-[18px] shrink-0" /> : <Eye className="h-[18px] w-[18px] shrink-0" />}
+          <span className={cn(collapsed && "sr-only")}>{hidden ? "Show amounts" : "Hide amounts"}</span>
+        </button>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className={cn(footerButton, collapsed && "justify-center")}
+          title={dark ? "Light mode" : "Dark mode"}
+        >
+          {dark ? <Sun className="h-[18px] w-[18px] shrink-0" /> : <Moon className="h-[18px] w-[18px] shrink-0" />}
+          <span className={cn(collapsed && "sr-only")}>{dark ? "Light mode" : "Dark mode"}</span>
+        </button>
+        {collapsed && onToggleCollapsed && (
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            className={cn(footerButton, "justify-center")}
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+          >
+            <ChevronsRight className="h-[18px] w-[18px]" />
+          </button>
+        )}
+      </div>
+    </aside>
   );
 }

@@ -22,7 +22,7 @@ export function WorkspaceSwitch({ workspace, onChange, collapsed = false, classN
       role="group"
       aria-label="Workspace"
       className={cn(
-        "flex rounded-lg bg-slate-100 dark:bg-slate-800 p-1 gap-1",
+        "flex gap-0.5 rounded-lg bg-muted p-0.5",
         collapsed ? "flex-col" : "flex-row",
         className,
       )}
@@ -39,10 +39,10 @@ export function WorkspaceSwitch({ workspace, onChange, collapsed = false, classN
             onClick={() => onChange(value)}
             className={cn(
               "flex flex-1 items-center justify-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
               selected
-                ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100",
+                ? "bg-surface text-ink shadow-xs"
+                : "text-ink-muted hover:text-ink",
             )}
           >
             <Icon className="w-4 h-4 shrink-0" aria-hidden />
