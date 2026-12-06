@@ -15,19 +15,40 @@ module.exports = {
     },
     extend: {
       colors: {
-        // Primary: Teal/Emerald (professional, finance-forward)
+        // Semantic tokens (CSS variables in styles/globals.css; light + dark)
+        canvas: 'rgb(var(--canvas) / <alpha-value>)',
+        surface: 'rgb(var(--surface) / <alpha-value>)',
+        muted: 'rgb(var(--muted) / <alpha-value>)',
+        line: {
+          DEFAULT: 'rgb(var(--line) / <alpha-value>)',
+          strong: 'rgb(var(--line-strong) / <alpha-value>)',
+        },
+        ink: {
+          DEFAULT: 'rgb(var(--ink) / <alpha-value>)',
+          muted: 'rgb(var(--ink-muted) / <alpha-value>)',
+          subtle: 'rgb(var(--ink-subtle) / <alpha-value>)',
+        },
+        brand: {
+          DEFAULT: 'rgb(var(--brand) / <alpha-value>)',
+          strong: 'rgb(var(--brand-strong) / <alpha-value>)',
+          soft: 'rgb(var(--brand-soft) / <alpha-value>)',
+        },
+        positive: 'rgb(var(--positive) / <alpha-value>)',
+        negative: 'rgb(var(--negative) / <alpha-value>)',
+        caution: 'rgb(var(--caution) / <alpha-value>)',
+        // Primary: forest green from the Canopy mark (was teal)
         primary: {
-          50: '#f0fdfa',
-          100: '#ccfbf1',
-          200: '#99f6e4',
-          300: '#5eead4',
-          400: '#2dd4bf',
-          500: '#14b8a6',
-          600: '#0d9488',
-          700: '#0f766e',
-          800: '#115e59',
-          900: '#134e4a',
-          950: '#042f2e',
+          50: '#f1f7f3',
+          100: '#dcede3',
+          200: '#bbdcc9',
+          300: '#8fc4a8',
+          400: '#5fa682',
+          500: '#3d8a65',
+          600: '#2a6f4f',
+          700: '#225a41',
+          800: '#1d4836',
+          900: '#183b2d',
+          950: '#0c2219',
         },
         // Accent: Indigo for secondary actions
         accent: {
@@ -79,17 +100,9 @@ module.exports = {
           800: '#991b1b',
           900: '#7f1d1d',
         },
-        // Keep legacy colors for backward compatibility during transition
-        gold: {
-          light: '#F4D03F',
-          DEFAULT: '#D4AF37',
-          muted: '#C9A961',
-          dark: '#B8941F',
-        },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        display: ['Cal Sans', 'Inter', 'system-ui', 'sans-serif'],
+        sans: ['"Inter Variable"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
       fontSize: {
         'xs': ['0.75rem', { lineHeight: '1rem', letterSpacing: '0' }],
@@ -118,15 +131,7 @@ module.exports = {
         'md': '0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.05)',
         'lg': '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)',
         'xl': '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
-        'glow': '0 0 20px rgb(20 184 166 / 0.3)',
-        'glow-lg': '0 0 30px rgb(20 184 166 / 0.4)',
         'inner': 'inset 0 2px 4px 0 rgb(0 0 0 / 0.05)',
-      },
-      backgroundImage: {
-        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'gradient-primary': 'linear-gradient(135deg, #14b8a6 0%, #0d9488 100%)',
-        'gradient-dark': 'linear-gradient(180deg, #0f172a 0%, #1e293b 100%)',
-        'gradient-card': 'linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0) 100%)',
       },
       animation: {
         'fade-in': 'fadeIn 0.2s ease-out',
@@ -181,8 +186,8 @@ module.exports = {
         '128': '32rem',
       },
       width: {
-        'sidebar': '240px',
-        'sidebar-collapsed': '64px',
+        'sidebar': 'var(--sidebar-width)',
+        'sidebar-collapsed': 'var(--sidebar-collapsed)',
       },
       minHeight: {
         'screen-nav': 'calc(100vh - 64px)',
