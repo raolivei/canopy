@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
 import { Select, MultiSelect } from "@/components/ui/Select";
 import { Badge, CurrencyBadge } from "@/components/ui/Badge";
-import { Modal } from "@/components/ui/Modal";
+import { ConfirmModal, Modal } from "@/components/ui/Modal";
+import { Money } from "@/components/ui/Money";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import {
   Plus,
@@ -24,9 +25,10 @@ import {
   X,
 } from "lucide-react";
 import { format, isToday, isYesterday, isThisWeek, isThisMonth, parseISO } from "date-fns";
-import { formatCurrency } from "@/utils/currency";
 import { cn } from "@/utils/cn";
 import { motion, AnimatePresence } from "framer-motion";
+import { API_BASE as API_URL } from "@/lib/api";
+import { useMoney } from "@/hooks/useMoney";
 
 interface Transaction {
   id: number;
@@ -44,7 +46,6 @@ interface Transaction {
   import_source?: string;
 }
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
 const CATEGORIES = [
   "Food & Dining",
@@ -64,6 +65,7 @@ const CATEGORIES = [
 const ACCOUNTS = ["Checking", "Savings", "Credit Card", "Investment", "Cash"];
 
 export default function Transactions() {
+  const { fmt: formatCurrency } = useMoney();
   const router = useRouter();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -582,12 +584,19 @@ export default function Transactions() {
   );
 }
 
+const TYPE_LABEL: Record<Transaction["type"], string> = {
+  income: "income",
+  expense: "expense",
+  transfer: "transfer",
+};
+
 interface TransactionRowProps {
   transaction: Transaction;
   onDelete: (id: number) => void;
 }
 
 function TransactionRow({ transaction: tx, onDelete }: TransactionRowProps) {
+  const { fmt: formatCurrency } = useMoney();
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
 
   return (
@@ -645,52 +654,45 @@ function TransactionRow({ transaction: tx, onDelete }: TransactionRowProps) {
           <CurrencyBadge currency={tx.currency} className="mt-0.5" />
         </div>
         <button
+          type="button"
           onClick={() => setShowConfirmDelete(true)}
-          className="p-2 text-slate-400 hover:text-danger-600 dark:hover:text-danger-400 opacity-0 group-hover:opacity-100 transition-opacity rounded-md hover:bg-danger-50 dark:hover:bg-danger-900/30"
+          aria-label={`Delete transaction: ${tx.description}`}
+          className="p-2 text-ink-subtle hover:text-negative opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity rounded-md hover:bg-negative/10"
         >
-          <Trash2 className="w-4 h-4" />
+          <Trash2 className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
-      <AnimatePresence>
-        {showConfirmDelete && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
-            onClick={() => setShowConfirmDelete(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.95 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0.95 }}
-              className="bg-white dark:bg-slate-900 rounded-xl p-6 max-w-sm w-full shadow-xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-2">Delete Transaction</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-                Are you sure you want to delete this transaction? This action cannot be undone.
-              </p>
-              <div className="flex gap-3 justify-end">
-                <Button variant="secondary" size="sm" onClick={() => setShowConfirmDelete(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={() => {
-                    onDelete(tx.id);
-                    setShowConfirmDelete(false);
-                  }}
-                >
-                  Delete
-                </Button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <ConfirmModal
+        isOpen={showConfirmDelete}
+        onClose={() => setShowConfirmDelete(false)}
+        onConfirm={() => {
+          onDelete(tx.id);
+          setShowConfirmDelete(false);
+        }}
+        title="Delete this transaction?"
+        description="It will no longer count in Cash Flow, Budgets or reports. This can't be undone."
+        confirmText="Delete"
+        variant="danger"
+      >
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm">
+          <dt className="text-ink-subtle">Date</dt>
+          <dd className="text-ink">{format(parseISO(tx.date), "MMM d, yyyy")}</dd>
+          <dt className="text-ink-subtle">Description</dt>
+          <dd className="min-w-0 break-words text-ink">{tx.description}</dd>
+          {tx.account && (
+            <>
+              <dt className="text-ink-subtle">Account</dt>
+              <dd className="min-w-0 break-words text-ink">{tx.account}</dd>
+            </>
+          )}
+          <dt className="text-ink-subtle">Amount</dt>
+          <dd className="text-ink">
+            <Money value={Math.abs(tx.amount)} currency={tx.currency} />
+            <span className="ml-1.5 text-ink-subtle">{TYPE_LABEL[tx.type]}</span>
+          </dd>
+        </dl>
+      </ConfirmModal>
     </div>
   );
 }
