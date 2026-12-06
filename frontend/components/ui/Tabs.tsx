@@ -58,7 +58,7 @@ export function TabsList({ children, className }: TabsListProps) {
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg",
+        "inline-flex items-center gap-1 p-1 bg-muted rounded-lg",
         className
       )}
       role="tablist"
@@ -96,15 +96,15 @@ export function TabsTrigger({
         "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2",
         "disabled:opacity-50 disabled:cursor-not-allowed",
         isActive
-          ? "text-slate-900 dark:text-white"
-          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white",
+          ? "text-ink"
+          : "text-ink-muted hover:text-ink",
         className
       )}
     >
       {isActive && (
         <motion.div
           layoutId="active-tab"
-          className="absolute inset-0 bg-white dark:bg-slate-900 rounded-md shadow-sm"
+          className="absolute inset-0 bg-surface rounded-md shadow-sm"
           initial={false}
           transition={{ type: "spring", stiffness: 500, damping: 30 }}
         />
@@ -157,7 +157,7 @@ export function UnderlineTabs({
   return (
     <div
       className={cn(
-        "flex items-center gap-6 border-b border-slate-200 dark:border-slate-800",
+        "flex items-center gap-6 border-b border-line",
         className
       )}
       role="tablist"
@@ -174,8 +174,8 @@ export function UnderlineTabs({
               "relative pb-3 text-sm font-medium transition-colors",
               "focus:outline-none focus-visible:text-primary-600",
               isActive
-                ? "text-slate-900 dark:text-white"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+                ? "text-ink"
+                : "text-ink-muted hover:text-ink"
             )}
           >
             <span className="flex items-center gap-2">
@@ -186,7 +186,7 @@ export function UnderlineTabs({
                     "px-1.5 py-0.5 text-xs rounded-full",
                     isActive
                       ? "bg-primary-100 text-primary-700 dark:bg-primary-900/50 dark:text-primary-300"
-                      : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                      : "bg-muted text-ink-muted"
                   )}
                 >
                   {tab.count}

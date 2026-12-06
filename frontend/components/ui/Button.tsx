@@ -37,9 +37,9 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       primary:
         "bg-primary-600 text-white hover:bg-primary-700 focus-visible:ring-primary-500 shadow-sm hover:shadow",
       secondary:
-        "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-400 dark:hover:border-slate-600 focus-visible:ring-slate-500",
+        "bg-surface text-ink border border-line-strong hover:bg-muted hover:border-ink-subtle focus-visible:ring-ink-subtle",
       ghost:
-        "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 focus-visible:ring-slate-500",
+        "text-ink-muted hover:bg-muted hover:text-ink focus-visible:ring-ink-subtle",
       danger:
         "bg-danger-600 text-white hover:bg-danger-700 focus-visible:ring-danger-500",
       success:
@@ -47,9 +47,9 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     };
 
     const sizes = {
-      sm: "sm:px-2.5 sm:py-1 px-3 py-1.5 text-xs sm:text-sm",
-      md: "sm:px-3.5 sm:py-1.5 px-4 py-2 text-sm sm:text-base",
-      lg: "sm:px-5 sm:py-2.5 px-6 py-3 text-base sm:text-lg",
+      sm: "px-2.5 py-1.5 text-sm",
+      md: "px-3.5 py-2 text-sm",
+      lg: "px-5 py-2.5 text-base",
     };
 
     return (
