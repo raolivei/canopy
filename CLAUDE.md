@@ -158,7 +158,18 @@ Located in `frontend/components/ui/`:
 - `Card.tsx` - Container components
 - `Input.tsx`, `Select.tsx` - Form controls
 - `PeriodSelector.tsx` - Time period button group
-- `Badge.tsx`, `Modal.tsx`, `Skeleton.tsx` - Common UI elements
+- `Money.tsx` - `<Money>` and `<Delta>`: every amount on screen goes through these (or `useMoney()`), so privacy masking, tabular figures and "—" for missing values apply everywhere
+- `MetricCard.tsx`, `PageHero.tsx` - Headline figures; no page-local card copies
+- `Modal.tsx` - `Modal` and `ConfirmModal` (pass what the action affects as children); never `window.confirm()`
+- `Badge.tsx`, `Skeleton.tsx` - Common UI elements
+
+### Design system
+
+- Colours are CSS-variable tokens in `frontend/styles/globals.css` (`:root` light, `.dark` dark), exposed to Tailwind as `canvas`, `surface`, `muted`, `line`, `ink`, `brand`, `positive`, `negative`, `caution` and `chart-1`…`chart-8`. Use tokens, not `slate-*`/hex, in new code.
+- Charts take colours from `utils/chartTheme.ts`, which resolves to the same tokens, so they follow the theme.
+- Theme: `hooks/useTheme.ts` (light, dark or system), applied before paint by the script in `pages/_document.tsx`.
+- API calls: `frontend/lib/api.ts` (`apiUrl`, `apiRequest`, `api.get/post/...`). Same-origin by default; `NEXT_PUBLIC_API_URL` only for local dev against another port.
+- Navigation: `components/layout/navigation.ts` is the only list of pages; the sidebar, the mobile bar and "More" sheet, and the command palette all read it.
 
 ### ESLint Rules
 
