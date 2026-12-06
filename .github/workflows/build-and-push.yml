@@ -48,6 +48,13 @@ jobs:
 
   build-api:
     needs: release-guard
+    # ``contents: write`` only because the shared workflow's optional
+    # ``git-version-tag`` job declares it, and GitHub rejects the whole run at
+    # startup if a nested job asks for more than the caller grants. That job
+    # never runs here (``create-git-tag: false``).
+    permissions:
+      contents: write
+      packages: write
     uses: raolivei/github-workflows/.github/workflows/docker-build.yml@main
     with:
       image-name: canopy-api
@@ -60,6 +67,9 @@ jobs:
 
   build-frontend:
     needs: release-guard
+    permissions:
+      contents: write
+      packages: write
     uses: raolivei/github-workflows/.github/workflows/docker-build.yml@main
     with:
       image-name: canopy-frontend
