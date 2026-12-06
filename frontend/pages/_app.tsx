@@ -1,3 +1,5 @@
+// Inter is bundled with the app (no request to Google Fonts at runtime).
+import "@fontsource-variable/inter";
 import "@/styles/globals.css";
 import type { AppProps } from "next/app";
 import Head from "next/head";

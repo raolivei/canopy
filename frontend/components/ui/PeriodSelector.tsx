@@ -21,7 +21,7 @@ export function PeriodSelector({
   return (
     <div
       className={cn(
-        "flex gap-1 sm:gap-1.5 sm:p-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit overflow-x-auto",
+        "flex w-fit gap-0.5 overflow-x-auto rounded-lg bg-muted p-0.5",
         className
       )}
       role="group"
@@ -29,13 +29,14 @@ export function PeriodSelector({
     >
       {periods.map((period) => (
         <button
+          type="button"
           key={period.value}
           onClick={() => onPeriodChange(period.value)}
           className={cn(
-            "sm:px-3 sm:py-1.5 px-2.5 py-1 sm:text-sm text-xs font-medium rounded-md transition-colors whitespace-nowrap",
+            "whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:px-3 sm:text-sm",
             selectedPeriod === period.value
-              ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+              ? "bg-surface text-ink shadow-xs"
+              : "text-ink-muted hover:text-ink"
           )}
           aria-pressed={selectedPeriod === period.value}
         >
