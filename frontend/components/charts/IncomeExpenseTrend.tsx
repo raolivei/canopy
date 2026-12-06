@@ -9,7 +9,6 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { formatCurrencyCompact, formatCurrency } from "@/utils/currency";
 import {
   CHART_PALETTE,
   getTooltipStyle,
@@ -17,6 +16,7 @@ import {
   getAxisProps,
   isDarkMode as checkDarkMode,
 } from "@/utils/chartTheme";
+import { useMoney } from "@/hooks/useMoney";
 
 export interface IncomeExpenseTrendData {
   month: number;
@@ -42,6 +42,7 @@ export function IncomeExpenseTrend({
   data,
   currency = "CAD",
 }: IncomeExpenseTrendProps) {
+  const { fmt: formatCurrency, fmtCompact: formatCurrencyCompact } = useMoney();
   const dark = checkDarkMode();
 
   return (
