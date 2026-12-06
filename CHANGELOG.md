@@ -30,6 +30,7 @@ Pre-release **0.x**; **1.0.0** when feature-complete.
 - Auto-label workflow: Labels PRs by title/files + concurrency cancellation
 
 ### Changed
+- Releases are cut by tag: merging to `main` no longer builds images; a `vX.Y.Z` tag matching `VERSION` builds both images once, and pull-request builds no longer push - #156
 - CHANGELOG: Simplified to Keep a Changelog standard (74% reduction)
 - Ruff config inlined in backend/pyproject.toml (shared extend path did not exist); mechanical lint and format fixes across the backend - #108
 
