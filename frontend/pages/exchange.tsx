@@ -30,23 +30,15 @@ import {
   legName,
   validateDraft,
 } from "@/utils/exchangeMapping";
+import { apiRequest } from "@/lib/api";
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { headers: { "Content-Type": "application/json" }, ...init });
-  if (!res.ok) {
-    let detail = `Request failed (${res.status})`;
-    try {
-      const body = await res.json();
-      if (body?.detail) detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
-    } catch {
-      // keep the status-based message
-    }
-    throw new Error(detail);
-  }
-  if (res.status === 204) return undefined as T;
-  return res.json();
+function api<T>(path: string, init?: { method?: string; body?: string }): Promise<T> {
+  return apiRequest<T>(path, {
+    method: init?.method,
+    body: init?.body,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 interface AccountLite {

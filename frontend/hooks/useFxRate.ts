@@ -10,8 +10,8 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
+import { API_BASE as API_URL } from "@/lib/api";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 export interface UsdCadRate {
   pair: "USDCAD";
