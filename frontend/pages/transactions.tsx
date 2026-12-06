@@ -7,6 +7,7 @@ import { Input, Textarea } from "@/components/ui/Input";
 import { Select, MultiSelect } from "@/components/ui/Select";
 import { Badge, CurrencyBadge } from "@/components/ui/Badge";
 import { ConfirmModal, Modal } from "@/components/ui/Modal";
+import { MetricCard } from "@/components/ui/MetricCard";
 import { Money } from "@/components/ui/Money";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import {
@@ -65,7 +66,6 @@ const CATEGORIES = [
 const ACCOUNTS = ["Checking", "Savings", "Credit Card", "Investment", "Cash"];
 
 export default function Transactions() {
-  const { fmt: formatCurrency } = useMoney();
   const router = useRouter();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -275,55 +275,24 @@ export default function Transactions() {
         transition={{ duration: 0.3 }}
         className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6"
       >
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Income</p>
-                <p className="text-2xl font-semibold text-success-600 dark:text-success-400 mt-1">
-                  {formatCurrency(totalIncome, displayCurrency)}
-                </p>
-              </div>
-              <div className="p-2 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <TrendingUp className="w-5 h-5 text-success-600 dark:text-success-400" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Expenses</p>
-                <p className="text-2xl font-semibold text-danger-600 dark:text-danger-400 mt-1">
-                  {formatCurrency(totalExpenses, displayCurrency)}
-                </p>
-              </div>
-              <div className="p-2 bg-danger-100 dark:bg-danger-900/30 rounded-lg">
-                <TrendingDown className="w-5 h-5 text-danger-600 dark:text-danger-400" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Net</p>
-                <p className={cn("text-2xl font-semibold mt-1", net >= 0 ? "text-success-600 dark:text-success-400" : "text-danger-600 dark:text-danger-400")}>
-                  {formatCurrency(net, displayCurrency)}
-                </p>
-              </div>
-              <div className={cn("p-2 rounded-lg", net >= 0 ? "bg-success-100 dark:bg-success-900/30" : "bg-danger-100 dark:bg-danger-900/30")}>
-                {net >= 0 ? (
-                  <TrendingUp className="w-5 h-5 text-success-600 dark:text-success-400" />
-                ) : (
-                  <TrendingDown className="w-5 h-5 text-danger-600 dark:text-danger-400" />
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <MetricCard
+          label="Money in"
+          value={<Money value={totalIncome} currency={displayCurrency} />}
+          hint="Positive amounts in this list"
+          icon={TrendingUp}
+        />
+        <MetricCard
+          label="Money out"
+          value={<Money value={Math.abs(totalExpenses)} currency={displayCurrency} />}
+          hint="Negative amounts, transfers included"
+          icon={TrendingDown}
+        />
+        <MetricCard
+          label="Net"
+          value={<Money value={net} currency={displayCurrency} tone="auto" />}
+          hint="Money in minus money out"
+          icon={ArrowLeftRight}
+        />
       </motion.div>
 
       {/* Filters */}
@@ -487,7 +456,7 @@ export default function Transactions() {
           <div className="space-y-6">
             {Object.entries(groupedTransactions).map(([dateLabel, txs]) => (
               <div key={dateLabel}>
-                <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 sticky top-0 bg-slate-50 dark:bg-slate-950 py-2 z-10">
+                <h3 className="text-sm font-medium text-ink-muted mb-3 sticky top-0 bg-canvas/95 backdrop-blur py-2 z-10">
                   {dateLabel}
                 </h3>
                 <Card>
