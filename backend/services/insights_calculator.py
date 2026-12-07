@@ -145,31 +145,31 @@ class InsightsCalculator:
         return summary
 
     def _calculate_changes(self, summary: NetWorthSummary) -> None:
-        """Calculate net worth changes over different periods."""
+        """Changes over 1 day, 1 month and the year to date, from the canonical timeline.
+
+        Both ends come from :func:`backend.services.networth.timeline`, so a change
+        compares like with like (it used to compare full net worth against a
+        lots-only portfolio snapshot). A past point with no data gives no change.
+        """
+        from backend.services.networth import timeline
+
         today = date.today()
-
-        snapshots = self.db.query(PortfolioSnapshot).order_by(PortfolioSnapshot.snapshot_date.desc()).limit(365).all()
-        if not snapshots:
+        past = {
+            "1d": today - timedelta(days=1),
+            "1m": today - timedelta(days=30),
+            "ytd": date(today.year, 1, 1) - timedelta(days=1),
+        }
+        points = {p.date: p for p in timeline(self.db, dates=[*past.values(), today], today=today)}
+        now = points.get(today)
+        if now is None:
             return
-
-        one_day_ago = today - timedelta(days=1)
-        one_month_ago = today - timedelta(days=30)
-        year_start = date(today.year, 1, 1)
-
-        for snapshot in snapshots:
-            sd = snapshot.snapshot_date
-            if summary.change_1d is None and sd <= one_day_ago:
-                summary.change_1d = summary.net_worth_cad - snapshot.total_value
-                if snapshot.total_value > 0:
-                    summary.change_1d_percent = (summary.change_1d / snapshot.total_value) * 100
-            if summary.change_1m is None and sd <= one_month_ago:
-                summary.change_1m = summary.net_worth_cad - snapshot.total_value
-                if snapshot.total_value > 0:
-                    summary.change_1m_percent = (summary.change_1m / snapshot.total_value) * 100
-            if summary.change_ytd is None and sd <= year_start:
-                summary.change_ytd = summary.net_worth_cad - snapshot.total_value
-                if snapshot.total_value > 0:
-                    summary.change_ytd_percent = (summary.change_ytd / snapshot.total_value) * 100
+        for key, on in past.items():
+            then = points.get(on)
+            if then is None or then.net_worth == 0:
+                continue
+            change = now.net_worth - then.net_worth
+            setattr(summary, f"change_{key}", change)
+            setattr(summary, f"change_{key}_percent", change / abs(then.net_worth) * 100)
 
     def calculate_allocation(self) -> AllocationBreakdown:
         """Calculate asset allocation breakdown (CAD-based percentages)."""
@@ -265,34 +265,31 @@ class InsightsCalculator:
         return metrics
 
     def get_historical_net_worth(self, period: str = "1y") -> list[dict]:
-        """Get historical net worth data for charting.
+        """Net worth over time for charting, from the canonical timeline (all CAD).
 
         Args:
             period: Time period - "7d", "30d", "90d", "1y", "all"
 
         Returns:
-            List of ``{date, net_worth, cost_basis}`` dicts (all CAD).
+            List of ``{date, net_worth, cost_basis}`` dicts; ``cost_basis`` is
+            ``None`` (cost lives in ``/v1/portfolio/positions``). Weekly points
+            up to 90 days, month ends beyond.
         """
+        from backend.services.networth import month_ends, timeline
+
         today = date.today()
-        period_days = {"7d": 7, "30d": 30, "90d": 90, "1y": 365, "all": 3650}
+        period_days = {"7d": 7, "30d": 30, "90d": 90, "1y": 365, "all": None}
         days = period_days.get(period, 365)
-        start_date = today - timedelta(days=days)
-
-        snapshots = (
-            self.db.query(PortfolioSnapshot)
-            .filter(PortfolioSnapshot.snapshot_date >= start_date)
-            .order_by(PortfolioSnapshot.snapshot_date.asc())
-            .all()
-        )
-
-        return [
-            {
-                "date": snapshot.snapshot_date.isoformat(),
-                "net_worth": float(snapshot.total_value),
-                "cost_basis": float(snapshot.total_cost_basis),
-            }
-            for snapshot in snapshots
-        ]
+        if days is None:
+            points = timeline(self.db, today=today)
+        else:
+            start_date = today - timedelta(days=days)
+            if days <= 90:
+                dates = [start_date + timedelta(days=i) for i in range(0, days, 7)] + [today]
+            else:
+                dates = month_ends(start_date, today)
+            points = timeline(self.db, dates=dates, today=today)
+        return [{"date": p.date.isoformat(), "net_worth": float(p.net_worth), "cost_basis": None} for p in points]
 
 
 def get_insights_summary(db: Session) -> dict:

@@ -1,7 +1,7 @@
 """Price fetching service using Yahoo Finance API."""
 
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import yfinance as yf
@@ -105,6 +105,29 @@ class PriceFetcher:
             logger.error(f"Error fetching history for {symbol}: {e}")
             return []
 
+    def fetch_daily_closes(self, asset: Asset, start: date) -> list[tuple[date, Decimal]]:
+        """Daily closes since ``start``, in the asset's currency and in each day's own units.
+
+        Yahoo's ``Close`` is split-adjusted; :func:`unadjust_closes` undoes it
+        with the ``Stock Splits`` column of the same response.
+        """
+        from backend.services.price_backfill import unadjust_closes
+
+        symbol = self._get_yf_symbol(asset)
+        try:
+            hist = yf.Ticker(symbol).history(start=start.isoformat(), interval="1d", auto_adjust=False, actions=True)
+        except Exception as e:  # noqa: BLE001 - one bad symbol must not stop the others
+            logger.error(f"Error fetching closes for {symbol}: {e}")
+            return []
+        if hist.empty:
+            return []
+        rows = []
+        for index, row in hist.iterrows():
+            close, split = row["Close"], row.get("Stock Splits", 0)
+            if close == close:  # NaN is not equal to itself
+                rows.append((index.date(), Decimal(str(close)), Decimal(str(split)) if split == split else Decimal(0)))
+        return unadjust_closes(rows)
+
     def update_asset_price(self, asset: Asset) -> bool:
         """Update the current price for an asset.
 
@@ -128,6 +151,8 @@ class PriceFetcher:
         history = PriceHistory(
             asset_id=asset.id,
             price=price,
+            currency=(asset.currency or "")[:3] or None,
+            source="yahoo",
         )
         self.db.add(history)
         self.db.commit()

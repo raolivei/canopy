@@ -67,6 +67,32 @@ Rules: [`docs/TRADE_LEDGER.md`](TRADE_LEDGER.md). Implementation:
   of Canada rates. It is an estimate for checking, not the Tax workspace's
   evidenced figure.
 
+## Net worth over time
+
+Implementation: `backend/services/networth.py`, served by
+`GET /v1/networth/timeline?start=&end=` (month ends, plus the end date).
+Insights' 1-day, 1-month and year-to-date changes and the historical chart
+read the same points.
+
+- **Investments:** ledger holdings on the date, replayed from buys, sells,
+  transfers and splits, times the last stored price on or before the date,
+  converted at the latest Bank of Canada rate on or before it.
+  - Stored daily closes are in the units traded that day: the backfill undoes
+    Yahoo's split adjustment when it writes them. A quantity on a date times
+    that date's close is therefore right on either side of a split, here and
+    in `/v1/portfolio/positions?as_of=`.
+  - A holding with no price is listed as unpriced. It is never valued at cost.
+- **Investment account balances** are added to the holdings: for an account
+  linked to a ledger account the statement balance is its uninvested cash; for
+  an unlinked one it is the whole account's value. A statement total is never
+  added on top of the same account's priced holdings.
+- **Cash and debt:** the latest balance on or before the date, carried forward.
+  A balance more than 45 days older than the point counts in `stale_accounts`.
+- **Incomplete points:** a currency without a rate stays in `unconverted` and,
+  like an unpriced holding, makes `complete` false. There is no fallback rate.
+- Points are computed on request; nothing is cached, so a corrected event or a
+  backfilled close changes every later point at once.
+
 ## Exchange records
 
 - The Exchange ledger (`exchanges` table, `/v1/exchange`) and the trade ledger

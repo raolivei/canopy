@@ -163,6 +163,26 @@ coins (about 20 to 50 a day; the free tier has 20,000 a month).
   gains, with the CAD total per tax year.
 - `GET /v1/portfolio/income?year=` lists dividends.
 
+## Prices and the daily job
+
+`python -m backend.jobs.daily` runs once a day (a Kubernetes CronJob on the API
+image). Each step runs on its own; any failure makes the job exit 1.
+
+1. **Rates:** Bank of Canada observations for USD and every other currency in
+   the ledger, from a week before the newest cached rate (or the first event).
+2. **CoinStats:** the holdings sync, skipped when `COINSTATS_API_KEY` is unset.
+   It runs before prices so a newly synced coin is priced the same day.
+3. **Prices:** each ledger security's current quote, stored in `price_history`
+   with its currency and `source="yahoo"`, then the daily closes from Yahoo
+   since its first event, resuming after the last stored close
+   (`source="yahoo_close"`). Securities Yahoo has no prices for are reported.
+
+Yahoo restates closes before a split in post-split units, but stored closes
+are never refetched. The job therefore stores each close in the units traded
+that day, undoing the adjustment with the splits in the same Yahoo response,
+so closes fetched before and after a split agree. Record splits in the ledger
+too: they change the quantities.
+
 ## Bank of Canada rates
 
 - A rate given in `fx_rate` is stored with the event and always wins.
