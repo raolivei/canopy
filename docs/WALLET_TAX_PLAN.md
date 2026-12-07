@@ -20,6 +20,11 @@ MX, bank-login automation and new direct bank/broker connectors are not mileston
 or cancellation prerequisites. Existing integrations may remain available, but
 expanding them is outside the current scope.
 
+Recorded exception (0.11, #156): **CoinStats**, a read-only pull of crypto
+holdings with one API key held in Vault. It reads holdings the user already
+aggregates in CoinStats; exchange keys stay in CoinStats, and nothing is written
+back. Like the Exchange ledger exception, it adds data, not bank connectivity.
+
 Use Monarch temporarily as a reference during development and migration. Prefer
 read-only official MCP access for the data it exposes, and the browser for interaction
 and chart behavior. Validate actual tool/schema/coverage support before promising
