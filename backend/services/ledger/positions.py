@@ -8,9 +8,7 @@ Two views, as in :mod:`engine`:
   accounts, in CAD.
 
 Prices: for today, the asset's cached ``current_price``; for a past date, the
-last ``price_history`` close on or before it, in the units held on that date
-(split-adjusted daily closes are multiplied back by the later splits, see
-:mod:`splits`). Rates: the latest Bank of Canada
+last ``price_history`` close on or before it. Rates: the latest Bank of Canada
 observation on or before the valuation date, reported with its date (the
 reporting rule in ``docs/CALCULATION_CONTRACT.md``). A missing price or rate
 leaves the market value unknown; it is never guessed.
@@ -28,7 +26,6 @@ from backend.db.models.price_history import PriceHistory
 from backend.db.models.trade_ledger import InvestmentAccount
 from backend.services.ledger.engine import Flag, LedgerResult
 from backend.services.ledger.loader import CadRates, compute_ledger
-from backend.services.ledger.splits import CLOSE_SOURCE, later_split_factor, load_splits
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -152,14 +149,11 @@ def quotes(db: Session, asset_ids: list[int], on: date, *, today: date | None = 
             .subquery()
         )
         rows = db.execute(
-            select(PriceHistory.asset_id, PriceHistory.price, PriceHistory.fetched_at, PriceHistory.source).join(
+            select(PriceHistory.asset_id, PriceHistory.price, PriceHistory.fetched_at).join(
                 latest, (PriceHistory.asset_id == latest.c.asset_id) & (PriceHistory.fetched_at == latest.c.at)
             )
         ).all()
-        splits = load_splits(db, missing) if any(source == CLOSE_SOURCE for *_, source in rows) else {}
-        for asset_id, price, fetched_at, source in rows:
-            if source == CLOSE_SOURCE:
-                price = Decimal(price) * later_split_factor(splits, asset_id, on)
+        for asset_id, price, fetched_at in rows:
             found[asset_id] = Quote(price, fetched_at.date(), "history")
     return found
 

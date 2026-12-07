@@ -2,8 +2,14 @@
 
 Closes are stored in ``price_history`` with ``source="yahoo_close"``, the
 asset's currency, and a timestamp at midnight UTC of the trading day; a day
-already stored is skipped, so the job can run every day. Yahoo closes are
-split-adjusted, which the net-worth timeline accounts for.
+already stored is skipped, so the job can run every day.
+
+Each close is stored in the units traded that day. Yahoo restates every close
+before a split in post-split units, but only for the splits it knows at fetch
+time, and stored rows are never refetched: :func:`unadjust_closes` multiplies
+each close back by the splits after it in the same response, so rows fetched
+before and after a split agree, and a past quantity times its close is right
+without reading the ledger's SPLIT events.
 """
 
 from __future__ import annotations
@@ -16,11 +22,28 @@ from decimal import Decimal
 from backend.db.models.asset import Asset
 from backend.db.models.price_history import PriceHistory
 from backend.db.models.trade_ledger import TradeEvent
-from backend.services.ledger.splits import CLOSE_SOURCE
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+CLOSE_SOURCE = "yahoo_close"
+
 FetchCloses = Callable[[Asset, date], list[tuple[date, Decimal]]]
+
+
+def unadjust_closes(rows: list[tuple[date, Decimal, Decimal]]) -> list[tuple[date, Decimal]]:
+    """``(day, split-adjusted close, split ratio or 0)`` rows, oldest first, to closes in that day's units.
+
+    A split's ratio is on its ex-date row, whose close is already post-split, so
+    it applies to the closes before that day.
+    """
+    factor = Decimal(1)
+    out: list[tuple[date, Decimal]] = []
+    for day, close, split in reversed(rows):
+        out.append((day, close * factor))
+        if split:
+            factor *= split
+    out.reverse()
+    return out
 
 
 @dataclass

@@ -177,8 +177,11 @@ image). Each step runs on its own; any failure makes the job exit 1.
    since its first event, resuming after the last stored close
    (`source="yahoo_close"`). Securities Yahoo has no prices for are reported.
 
-Yahoo closes are split-adjusted. The ledger's SPLIT events are what makes past
-values right, so record every split.
+Yahoo restates closes before a split in post-split units, but stored closes
+are never refetched. The job therefore stores each close in the units traded
+that day, undoing the adjustment with the splits in the same Yahoo response,
+so closes fetched before and after a split agree. Record splits in the ledger
+too: they change the quantities.
 
 ## Bank of Canada rates
 

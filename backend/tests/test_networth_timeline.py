@@ -1,14 +1,16 @@
 """Canonical net-worth timeline, daily close backfill and the daily job. Synthetic data only.
 
 Ledger: NR-A buys 10 XYZ.TO on 2025-01-10, XYZ.TO splits 2-for-1 on 2025-03-15, NR-A sells 5 on
-2025-04-10, and buys 1 ABC (USD, never priced) on 2025-02-10. Yahoo closes are split-adjusted, so
-the 10 units held before the split are valued as 20 at those closes.
+2025-04-10, and buys 1 ABC (USD, never priced) on 2025-02-10. Stored closes are in each day's own
+units (52 and 54 before the split, 28 and 29 after), as the backfill writes them.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
 from decimal import Decimal as D
+
+import pytest
 
 from backend.db.models.account_balance_history import AccountBalanceHistory
 from backend.db.models.asset import Asset, AssetType
@@ -18,7 +20,7 @@ from backend.db.models.price_history import PriceHistory
 from backend.db.models.trade_ledger import InvestmentAccount, TradeEvent
 from backend.jobs import daily
 from backend.services.networth import month_ends, timeline
-from backend.services.price_backfill import backfill_closes
+from backend.services.price_backfill import backfill_closes, unadjust_closes
 
 POINTS = [date(2025, 1, 31), date(2025, 2, 28), date(2025, 3, 31), date(2025, 4, 30)]
 
@@ -58,8 +60,8 @@ def seed(db) -> dict:
             event(date(2025, 2, 10), "BUY", abc, "1"),
             event(date(2025, 3, 15), "SPLIT", xyz, "2", account_id=None),
             event(date(2025, 4, 10), "SELL", xyz, "5"),
-            _close(xyz, date(2025, 1, 31), "26"),
-            _close(xyz, date(2025, 2, 28), "27"),
+            _close(xyz, date(2025, 1, 31), "52"),
+            _close(xyz, date(2025, 2, 28), "54"),
             _close(xyz, date(2025, 3, 31), "28"),
             _close(xyz, date(2025, 4, 30), "29"),
             AccountBalanceHistory(
@@ -86,7 +88,7 @@ def test_points_value_holdings_and_carry_balances_forward(db) -> None:
 
     summary = [(p.date, p.holdings, p.cash, p.debt, p.net_worth, p.unpriced, p.stale_accounts) for p in points]
     assert summary == [
-        # 10 units before the split, at a split-adjusted 26: 20 x 26. Cash 1000 + 100 USD x 1.40.
+        # 10 units before the split: 10 x 52. Cash 1000 + 100 USD x 1.40.
         (date(2025, 1, 31), D("520"), D("1140"), D("0"), D("1660"), [], 0),
         # ABC is held from February but has no price: listed, not valued.
         (date(2025, 2, 28), D("540"), D("1140"), D("300"), D("1380"), ["ABC"], 0),
@@ -206,16 +208,62 @@ def test_insight_changes_compare_timeline_points(db) -> None:
     assert summary.change_1d == D("500")
 
 
-def test_positions_before_a_split_unadjust_the_close(db) -> None:
+def test_closes_are_stored_in_each_days_units() -> None:
+    days = [date(2025, 3, d) for d in (12, 13, 14, 17, 18)]
+    # Yahoo's split-adjusted closes, with a 2-for-1 split on the 14th (its ex-date) and 3-for-1 on the 18th.
+    adjusted = [D("9"), D("9.5"), D("9.6"), D("9.7"), D("29")]
+    ratios = [D(0), D(0), D("2"), D(0), D("3")]
+    assert unadjust_closes(list(zip(days, adjusted, ratios, strict=True))) == [
+        (days[0], D("54")),
+        (days[1], D("57")),
+        (days[2], D("28.8")),
+        (days[3], D("29.1")),
+        (days[4], D("29")),
+    ]
+    assert unadjust_closes([]) == []
+
+
+def test_the_fetcher_unadjusts_yahoo_closes(db, monkeypatch) -> None:
+    pytest.importorskip("yfinance")  # installed in CI with backend/requirements.txt
+    from backend.services import price_fetcher
+
+    class Day:
+        def __init__(self, on: date) -> None:
+            self.on = on
+
+        def date(self) -> date:
+            return self.on
+
+    class Frame:
+        empty = False
+
+        def iterrows(self):
+            yield Day(date(2025, 3, 13)), {"Close": 25.0, "Stock Splits": 0.0}
+            yield Day(date(2025, 3, 14)), {"Close": float("nan"), "Stock Splits": 0.0}
+            yield Day(date(2025, 3, 17)), {"Close": 26.0, "Stock Splits": 2.0}
+
+    class Ticker:
+        def __init__(self, symbol: str) -> None:
+            self.symbol = symbol
+
+        def history(self, **kwargs):
+            assert kwargs["auto_adjust"] is False and kwargs["start"] == "2025-03-13"
+            return Frame()
+
+    monkeypatch.setattr(price_fetcher.yf, "Ticker", Ticker)
+    asset = Asset(symbol="XYZ.TO", name="XYZ", asset_type=AssetType.ETF, currency="CAD")
+    closes = price_fetcher.PriceFetcher(db).fetch_daily_closes(asset, date(2025, 3, 13))
+    assert closes == [(date(2025, 3, 13), D("50")), (date(2025, 3, 17), D("26"))]
+
+
+def test_past_positions_and_the_timeline_agree_across_a_split(db) -> None:
     from backend.services.ledger.positions import value
 
     seed(db)
-    v = value(db, view="account", as_of=date(2025, 2, 28), today=date(2025, 5, 1))
-    [row] = [r for r in v.rows if r.ticker == "XYZ.TO"]
-    # 10 units held before the 2-for-1 split; the stored close of 27 is in post-split units: 54 that day.
-    assert (row.quantity, row.price, row.market_value_cad) == (D("10"), D("54"), D("540"))
-    # The same figure as the timeline's holdings on that date.
-    assert timeline(db, dates=[date(2025, 2, 28)])[0].holdings == D("540")
-    # After the split the close needs no change.
-    [after] = [r for r in value(db, as_of=date(2025, 3, 31), today=date(2025, 5, 1)).rows if r.ticker == "XYZ.TO"]
-    assert (after.quantity, after.price) == (D("20"), D("28"))
+    for on, quantity, price, holdings in [
+        (date(2025, 2, 28), D("10"), D("54"), D("540")),
+        (date(2025, 3, 31), D("20"), D("28"), D("560")),
+    ]:
+        [row] = [r for r in value(db, as_of=on, today=date(2025, 5, 1)).rows if r.ticker == "XYZ.TO"]
+        assert (row.quantity, row.price, row.market_value_cad) == (quantity, price, holdings)
+        assert timeline(db, dates=[on])[0].holdings == holdings

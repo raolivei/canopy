@@ -5,9 +5,9 @@ For each date (month ends by default, and today):
 * **Investments** - ledger holdings on that date x the last stored close on or
   before it, converted to CAD at the latest Bank of Canada rate on or before
   it. Holdings come from replaying ledger quantities (buys, sells, transfers,
-  splits). Yahoo daily closes are split-adjusted, so a quantity before a split
-  is scaled by the later splits' ratios when valued at a close. A holding with
-  no price is not valued: it is listed as unpriced, never counted at cost.
+  splits). Stored closes are in each day's own units (see
+  :mod:`backend.services.price_backfill`). A holding with no price is not
+  valued: it is listed as unpriced, never counted at cost.
 * **Investment account balances** - the latest balance of each investment
   account asset. For an asset linked to a ledger account (a broker statement)
   that balance is the uninvested cash, added to the holdings; for one that is
@@ -35,7 +35,6 @@ from backend.db.models.liability import Liability, LiabilityBalanceHistory
 from backend.db.models.price_history import PriceHistory
 from backend.db.models.trade_ledger import TradeEvent
 from backend.services.ledger.loader import CadRates
-from backend.services.ledger.splits import CLOSE_SOURCE, later_split_factor, load_splits
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -137,22 +136,21 @@ def timeline(db: Session, *, dates: list[date] | None = None, today: date | None
         .where(TradeEvent.type.in_(("BUY", "SELL", "TRANSFER_IN", "TRANSFER_OUT", "SPLIT")))
         .order_by(TradeEvent.date, TradeEvent.id)
     ).all()
-    splits = load_splits(db)
 
     # -- prices -------------------------------------------------------------------------
     held_ids = {asset_id for _, _, _, asset_id, _ in events if asset_id is not None}
     prices: dict[int, _Series] = defaultdict(_Series)
     if held_ids:
-        for asset_id, fetched_at, price, source in db.execute(
-            select(PriceHistory.asset_id, PriceHistory.fetched_at, PriceHistory.price, PriceHistory.source)
+        for asset_id, fetched_at, price in db.execute(
+            select(PriceHistory.asset_id, PriceHistory.fetched_at, PriceHistory.price)
             .where(PriceHistory.asset_id.in_(held_ids))
             .order_by(PriceHistory.fetched_at)
         ).all():
-            prices[asset_id].add(fetched_at.date(), (Decimal(price), source == CLOSE_SOURCE))
+            prices[asset_id].add(fetched_at.date(), Decimal(price))
         for asset_id in held_ids:
             asset = assets.get(asset_id)
             if asset is not None and asset.current_price is not None and asset.price_updated_at is not None:
-                prices[asset_id].add(asset.price_updated_at.date(), (Decimal(asset.current_price), False))
+                prices[asset_id].add(asset.price_updated_at.date(), Decimal(asset.current_price))
 
     if dates is None:
         starts = [d for s in balances.values() for d in s.dates[:1]] + [d for s in debts.values() for d in s.dates[:1]]
@@ -197,9 +195,7 @@ def timeline(db: Session, *, dates: list[date] | None = None, today: date | None
             if asset is None or quote is None:
                 point.unpriced.append(asset.symbol if asset else str(asset_id))
                 continue
-            price, split_adjusted = quote[1]
-            units = quantity * later_split_factor(splits, asset_id, on) if split_adjusted else quantity
-            value = to_cad(units * price, (asset.currency or "CAD").upper(), on, point)
+            value = to_cad(quantity * quote[1], (asset.currency or "CAD").upper(), on, point)
             if value is not None:
                 point.holdings += value
         point.investments = point.holdings

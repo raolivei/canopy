@@ -77,9 +77,10 @@ read the same points.
 - **Investments:** ledger holdings on the date, replayed from buys, sells,
   transfers and splits, times the last stored price on or before the date,
   converted at the latest Bank of Canada rate on or before it.
-  - Daily closes are split-adjusted, so a quantity held before a split is
-    scaled by the later splits' ratios when valued at a close (and
-    `/v1/portfolio/positions?as_of=` multiplies the close back instead).
+  - Stored daily closes are in the units traded that day: the backfill undoes
+    Yahoo's split adjustment when it writes them. A quantity on a date times
+    that date's close is therefore right on either side of a split, here and
+    in `/v1/portfolio/positions?as_of=`.
   - A holding with no price is listed as unpriced. It is never valued at cost.
 - **Investment account balances** are added to the holdings: for an account
   linked to a ledger account the statement balance is its uninvested cash; for
