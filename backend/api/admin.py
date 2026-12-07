@@ -20,6 +20,7 @@ from backend.db.models import (
     Asset,
     Dividend,
     ImportedEvent,
+    InvestmentAccount,
     Liability,
     LiabilityBalanceHistory,
     LiabilityPayment,
@@ -32,6 +33,7 @@ from backend.db.models import (
     RealEstatePaymentSeries,
     RealEstateProperty,
     SnapshotHolding,
+    TradeEvent,
     Transaction,
 )
 from backend.db.session import DbSession
@@ -61,6 +63,8 @@ _COUNT_MODELS = [
     ("transactions", Transaction),
     ("lots", Lot),
     ("dividends", Dividend),
+    ("investment_accounts", InvestmentAccount),
+    ("trade_events", TradeEvent),
     ("portfolio_snapshots", PortfolioSnapshot),
     ("snapshot_holdings", SnapshotHolding),
     ("portfolio_reviews", PortfolioReview),

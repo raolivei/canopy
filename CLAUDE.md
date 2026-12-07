@@ -96,6 +96,7 @@ canopy/
 - **Privacy-first**: All data stored locally
 - **CAD only**: Canadian investments focus — no multi-currency FX plumbing
   - Exception: the Exchange ledger (`/exchange`) stores any ISO currency per record; reporting stays CAD/USD (see `docs/CALCULATION_CONTRACT.md`)
+  - Exception: the trade ledger (`/v1/ledger`, `docs/TRADE_LEDGER.md`) stores any ISO currency per event, with a CAD rate per event; average cost is reported in the security's currency and in CAD
 - **Wealthsimple-first**: Importer auto-creates accounts (cash → Accounts page, investments → Holdings, debt → Accounts page)
 - **Raspberry Pi optimized**: Low-power hardware
 

@@ -53,10 +53,24 @@ everywhere.
   require the CRA-prescribed rate for the relevant date and are a separate,
   evidenced step in the Tax workspace.
 
+## Trade ledger
+
+Rules: [`docs/TRADE_LEDGER.md`](TRADE_LEDGER.md). Implementation:
+`backend/services/ledger/`.
+
+- Events keep their own currency (any ISO code). The CAD rate is the one given
+  on the row, otherwise the Bank of Canada `FX{CCY}CAD` observation on the trade
+  date or within the 7 days before it, looked up when the ledger is read. There
+  is no fallback rate: without one, CAD values are unknown and flagged.
+- Average cost includes fees. An unknown cost is never counted as zero.
+- The tax view (ACB pooled across non-registered accounts) uses the same Bank
+  of Canada rates. It is an estimate for checking, not the Tax workspace's
+  evidenced figure.
+
 ## Exchange records
 
-- The Exchange ledger (`exchanges` table, `/v1/exchange`) is the one place that
-  stores currencies beyond CAD/USD. Each row keeps both legs in their original
+- The Exchange ledger (`exchanges` table, `/v1/exchange`) and the trade ledger
+  are the places that store currencies beyond CAD/USD. Each row keeps both legs in their original
   currency; nothing is converted to a reporting currency.
 - Exchanges never create transactions, so they are invisible to cash flow,
   budgets and net worth.

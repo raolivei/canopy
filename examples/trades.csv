@@ -1,0 +1,16 @@
+date,account,broker,account_type,type,ticker,quantity,price,amount,currency,fees,fx_rate,transfer_id,settlement_date,ref,asset_type,notes
+2025-01-06,NR-A,broker-a,non_registered,DEPOSIT,,,,5000.00,CAD,,,,,,,Synthetic example data
+2025-01-10,NR-A,,,BUY,XYZ.TO,10,50.00,,CAD,4.95,,,2025-01-13,,etf,
+2025-01-10,TFSA-1,broker-a,tfsa,BUY,XYZ.TO,10,51.00,,CAD,0,,,,,,
+2025-02-03,NR-A,,,BUY,ABC,5,120.00,,USD,0,1.4400,,,,stock,"US-listed, rate from the broker"
+2025-02-03,BR-1,broker-br,non_registered,BUY,SAMP3.SA,100,30.00,,BRL,10.00,0.2400,,,,stock,
+2025-03-31,NR-A,,,DIV,XYZ.TO,,,5.00,CAD,,,,,,,
+2025-03-31,NR-A,,,BUY,XYZ.TO,0.1,50.00,,CAD,0,,,,,,Dividend reinvested
+2025-04-01,CRYPTO-1,exchange-x,non_registered,BUY,TOKEN,0.05,60000.00,,CAD,15.00,,,,,crypto,
+2025-05-05,BR-1,,,BUY,SAMP3.SA,100,35.00,,BRL,10.00,0.2500,,,,,
+2025-06-02,NR-A,,,TRANSFER_OUT,XYZ.TO,10.1,,,CAD,,,t-001,,,,Moved to broker-b in kind
+2025-06-04,NR-B,broker-b,non_registered,TRANSFER_IN,XYZ.TO,10.1,,,CAD,,,t-001,,,,
+2025-07-02,,,,SPLIT,XYZ.TO,2,,,CAD,,,,,,,"2-for-1 split, entered once for every account"
+2025-08-01,BR-1,,,SELL,SAMP3.SA,50,40.00,,BRL,10.00,0.2600,,,,,
+2025-09-15,NR-B,,,SELL,XYZ.TO,10.1,31.00,,CAD,4.95,,,2025-09-16,B-20250915-1,,
+2025-10-01,NR-A,,,FEE,,,,25.00,CAD,,,,,,,Account fee

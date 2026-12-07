@@ -226,3 +226,60 @@ def test_ensure_latest_rate_cached_upserts_existing_dates(db: Session) -> None:
     assert latest is not None
     assert latest.rate == Decimal("1.3800")  # updated, not duplicated
     assert db.query(FxRate).count() == 1
+
+
+# ---------------------------------------------------------------------------
+# Other currencies against CAD (trade ledger)
+# ---------------------------------------------------------------------------
+
+
+def test_pairs_map_to_their_own_bank_of_canada_series() -> None:
+    assert fx_service.cad_pair("brl") == "BRLCAD"
+    assert fx_service.boc_series("BRLCAD") == "FXBRLCAD"
+    assert fx_service.boc_series("USDCAD") == fx_service.BOC_SERIES
+    assert fx_service.boc_url("EURCAD").endswith("/observations/FXEURCAD/json")
+    for bad in ("CAD", "US", "U$D"):
+        with pytest.raises(ValueError):
+            fx_service.cad_pair(bad)
+    for bad in ("CADUSD", "BRLUSD", "CADCAD", "BRL"):
+        with pytest.raises(ValueError):
+            fx_service.boc_series(bad)
+
+
+def test_backfill_for_another_currency_reads_its_series_and_stores_its_pair(db: Session) -> None:
+    urls: list[str] = []
+
+    def fake_get(url: str) -> dict:
+        urls.append(url)
+        # A Valet response names the series it carries; a USD value under
+        # another key must not be read as the BRL rate.
+        return {
+            "observations": [
+                {"d": "2026-03-02", "FXBRLCAD": {"v": "0.2401"}, "FXUSDCAD": {"v": "1.3500"}},
+                {"d": "2026-03-03", "FXBRLCAD": {"v": "0.2412"}},
+            ]
+        }
+
+    written = fx_service.backfill_rates(
+        db, start_date=date(2026, 3, 1), end_date=date(2026, 3, 3), pair="BRLCAD", http_get=fake_get
+    )
+
+    assert written == 2
+    assert urls == [
+        "https://www.bankofcanada.ca/valet/observations/FXBRLCAD/json?start_date=2026-03-01&end_date=2026-03-03"
+    ]
+    assert fx_service.get_rate_on(db, date(2026, 3, 3), pair="BRLCAD") == Decimal("0.2412")
+    assert fx_service.get_rate_on(db, date(2026, 3, 3)) is None  # nothing was stored as USDCAD
+
+
+def test_ensure_latest_rate_cached_fetches_the_requested_pair(db: Session) -> None:
+    urls: list[str] = []
+
+    def fake_get(url: str) -> dict:
+        urls.append(url)
+        return {"observations": [{"d": date.today().isoformat(), "FXEURCAD": {"v": "1.5000"}}]}
+
+    latest = fx_service.ensure_latest_rate_cached(db, http_get=fake_get, pair="EURCAD")
+
+    assert urls and "/FXEURCAD/json?recent=5" in urls[0]
+    assert latest is not None and latest.pair == "EURCAD" and latest.rate == Decimal("1.5000")

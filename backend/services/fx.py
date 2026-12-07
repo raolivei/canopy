@@ -1,11 +1,15 @@
-"""Foreign exchange service for Canopy (CAD + USD only).
+"""Foreign exchange service for Canopy.
 
-Canopy is a Canadian investment tracker scoped to CAD and USD. The sole
-FX pair we care about is ``USDCAD`` (how many CAD per 1 USD), which the
-Bank of Canada publishes daily as the ``FXUSDCAD`` series via the free
-Valet API:
+Reporting is CAD and USD, so the pair every view needs is ``USDCAD`` (how
+many CAD per 1 USD), which the Bank of Canada publishes daily as the
+``FXUSDCAD`` series via the free Valet API:
 
     https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json
+
+The trade ledger converts trades in any currency to CAD, so the same
+functions accept any ``{CCY}CAD`` pair and read the matching ``FX{CCY}CAD``
+series (for example ``BRLCAD`` from ``FXBRLCAD``). Those series start in
+2017; earlier trades need their rate from the import file.
 
 Design notes
 ------------
@@ -58,6 +62,33 @@ BOC_SERIES = "FXUSDCAD"
 BOC_BASE = f"https://www.bankofcanada.ca/valet/observations/{BOC_SERIES}/json"
 BOC_SOURCE = "bank_of_canada"
 DEFAULT_PAIR = "USDCAD"
+
+
+def cad_pair(currency: str) -> str:
+    """The pair that prices ``currency`` in CAD: ``BRL`` -> ``BRLCAD``."""
+    code = (currency or "").strip().upper()
+    if len(code) != 3 or not code.isascii() or not code.isalpha() or code == "CAD":
+        raise ValueError(f"No CAD pair for currency {currency!r}")
+    return f"{code}CAD"
+
+
+def boc_series(pair: str) -> str:
+    """The Valet series for a ``{CCY}CAD`` pair: ``USDCAD`` -> ``FXUSDCAD``.
+
+    The Bank of Canada only publishes rates in Canadian dollars, so any
+    other quote currency is rejected.
+    """
+    code = (pair or "").strip().upper()
+    if len(code) != 6 or not code.isascii() or not code.isalpha() or not code.endswith("CAD") or code == "CADCAD":
+        raise ValueError(f"The Bank of Canada has no series for pair {pair!r}")
+    return f"FX{code}"
+
+
+def boc_url(pair: str) -> str:
+    """Valet observations URL for ``pair``."""
+    return f"https://www.bankofcanada.ca/valet/observations/{boc_series(pair)}/json"
+
+
 # How old "latest" can be before the frontend shows a stale banner.
 # BoC doesn't publish on weekends / Canadian holidays, so 3 days is a
 # safe threshold (Fri close is readable through Monday morning).
@@ -177,7 +208,7 @@ def ensure_latest_rate_cached(
     if latest is not None and not is_stale(latest):
         return latest
 
-    fetched = _fetch_boc_observations(n_recent=5, http_get=http_get)
+    fetched = _fetch_boc_observations(pair=pair, n_recent=5, http_get=http_get)
     if fetched:
         _upsert_rates(db, fetched, pair=pair)
         db.flush()
@@ -198,7 +229,7 @@ def backfill_rates(
     Returns the number of observations written (new + updated).
     """
     end_date = end_date or date.today()
-    fetched = _fetch_boc_observations(start_date=start_date, end_date=end_date, http_get=http_get)
+    fetched = _fetch_boc_observations(pair=pair, start_date=start_date, end_date=end_date, http_get=http_get)
     if not fetched:
         return 0
     _upsert_rates(db, fetched, pair=pair)
@@ -213,21 +244,23 @@ def backfill_rates(
 
 def _fetch_boc_observations(
     *,
+    pair: str = DEFAULT_PAIR,
     n_recent: int | None = None,
     start_date: date | None = None,
     end_date: date | None = None,
     http_get=None,
 ) -> list[tuple[date, Decimal]]:
-    """Return a list of ``(date, rate)`` tuples fetched from BoC.
+    """Return a list of ``(date, rate)`` tuples fetched from BoC for ``pair``.
 
     Exactly one of ``n_recent`` or ``start_date`` must be provided.
     Returns an empty list on any error; the caller should not treat a
     missed fetch as fatal.
     """
+    base = boc_url(pair)
     if n_recent is not None:
-        url = f"{BOC_BASE}?recent={int(n_recent)}"
+        url = f"{base}?recent={int(n_recent)}"
     elif start_date is not None:
-        url = f"{BOC_BASE}?start_date={start_date.isoformat()}"
+        url = f"{base}?start_date={start_date.isoformat()}"
         if end_date is not None:
             url += f"&end_date={end_date.isoformat()}"
     else:
@@ -237,14 +270,14 @@ def _fetch_boc_observations(
     try:
         payload = fetcher(url)
     except Exception as exc:  # noqa: BLE001 - any network error is non-fatal
-        logger.warning("FX fetch from Bank of Canada failed: %s", exc)
+        logger.warning("FX fetch from Bank of Canada failed for %s: %s", pair, exc)
         return []
 
-    return list(_parse_boc_payload(payload))
+    return list(_parse_boc_payload(payload, series=boc_series(pair)))
 
 
-def _parse_boc_payload(payload: dict) -> Iterable[tuple[date, Decimal]]:
-    """Yield ``(date, rate)`` tuples from a BoC Valet JSON response."""
+def _parse_boc_payload(payload: dict, *, series: str = BOC_SERIES) -> Iterable[tuple[date, Decimal]]:
+    """Yield ``(date, rate)`` tuples for ``series`` from a BoC Valet JSON response."""
     observations = payload.get("observations") if payload else None
     if not observations:
         return
@@ -257,8 +290,7 @@ def _parse_boc_payload(payload: dict) -> Iterable[tuple[date, Decimal]]:
         except ValueError:
             logger.debug("Skipping BoC observation with bad date: %r", d_str)
             continue
-        series = obs.get(BOC_SERIES) or {}
-        value_str = series.get("v")
+        value_str = (obs.get(series) or {}).get("v")
         if not value_str:
             continue
         try:
