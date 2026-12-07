@@ -30,6 +30,7 @@ import {
   type AccountKind,
   type AccountsResponse,
   accountHref,
+  accountMeta,
   cardUtilization,
   countsInView,
   formatAccountDate,
@@ -97,17 +98,14 @@ function CreditDetails({ account }: { account: Account }) {
     );
   }
 
-  const facts = [due, account.apr != null ? <span key="apr">APR {formatRate(account.apr)}</span> : null].filter(Boolean);
-  if (facts.length === 0) return null;
+  const apr = account.apr != null ? <span>APR {formatRate(account.apr)}</span> : null;
+  if (!due && !apr) return null;
+  // Separate items rather than "·" separators, so a wrap never strands a dot.
   return (
-    <p className="flex flex-wrap gap-x-2 text-xs text-ink-subtle">
-      {facts.map((fact, i) => (
-        <React.Fragment key={i}>
-          {i > 0 && <span aria-hidden="true">·</span>}
-          {fact}
-        </React.Fragment>
-      ))}
-    </p>
+    <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-subtle md:flex-col">
+      {due}
+      {apr}
+    </div>
   );
 }
 
@@ -125,9 +123,7 @@ function AccountRow({ account, view, rate, showKind }: AccountRowProps) {
   const counted = countsInView(account, view);
   const combined = view === "COMBINED_CAD" || view === "COMBINED_USD";
   const creditBalance = isDebt(account.kind) && account.balance < 0;
-  const meta = [account.institution, account.last4 && `•••• ${account.last4}`, showKind && kindLabel(account)]
-    .filter(Boolean)
-    .join(" · ");
+  const meta = accountMeta(account, showKind) || kindLabel(account);
 
   return (
     <Link
@@ -143,8 +139,8 @@ function AccountRow({ account, view, rate, showKind }: AccountRowProps) {
           <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <p className="truncate font-medium text-ink">{account.name}</p>
-          <p className="truncate text-sm text-ink-muted">{meta || kindLabel(account)}</p>
+          <p className="break-words font-medium text-ink md:truncate">{account.name}</p>
+          <p className="break-words text-sm text-ink-muted md:truncate">{meta}</p>
           <BalanceDate account={account} className="text-xs text-ink-subtle" />
         </div>
       </div>
@@ -164,7 +160,7 @@ function AccountRow({ account, view, rate, showKind }: AccountRowProps) {
         {!counted && <p className="text-xs text-ink-subtle">Not in the {displayCurrency} view</p>}
       </div>
 
-      <div className="order-3 col-span-2 min-w-0 md:order-2 md:col-span-1">
+      <div className={cn("order-3 col-span-2 min-w-0 md:order-2 md:col-span-1", !counted && "opacity-60")}>
         {isDebt(account.kind) && <CreditDetails account={account} />}
       </div>
     </Link>
@@ -326,7 +322,7 @@ export default function Accounts() {
                         value={total}
                         currency={displayCurrency}
                         tone={section.totalKind === "net" ? "auto" : "none"}
-                        className="font-medium text-ink"
+                        className={cn("font-medium", section.totalKind === "total" && "text-ink")}
                       />
                     </p>
                   </div>

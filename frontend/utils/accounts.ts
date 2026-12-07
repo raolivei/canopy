@@ -106,6 +106,18 @@ export function kindLabel(account: Pick<Account, "kind" | "liability_type">): st
   return (account.liability_type && LIABILITY_TYPE_LABEL[account.liability_type]) || KIND_LABEL[account.kind];
 }
 
+/**
+ * "Example Bank · •••• 8813 · Credit card". The last four digits are left out
+ * when the account's name already shows them.
+ */
+export function accountMeta(
+  account: Pick<Account, "name" | "institution" | "last4" | "kind" | "liability_type">,
+  withKind: boolean,
+): string {
+  const last4 = account.last4 && !account.name.includes(account.last4) ? `•••• ${account.last4}` : null;
+  return [account.institution, last4, withKind ? kindLabel(account) : null].filter(Boolean).join(" · ");
+}
+
 export function isDebt(kind: AccountKind): boolean {
   return kind === "credit" || kind === "line_of_credit" || kind === "loan";
 }
@@ -195,7 +207,19 @@ export function formatRate(rate: number): string {
  * calendar date, so a row stored at midnight UTC is not shown a day early.
  */
 export function formatAccountDate(iso: string, today: Date = new Date()): string {
-  const day = parseISO(iso.slice(0, 10));
+  return shortDate(parseISO(iso.slice(0, 10)), today);
+}
+
+/**
+ * A moment such as `updated_at`, shown as the local calendar date. The API
+ * stores UTC, so a timestamp without a zone is read as UTC.
+ */
+export function formatAccountTimestamp(iso: string, today: Date = new Date()): string {
+  const zoned = !iso.includes("T") || /([zZ]|[+-]\d{2}:?\d{2})$/.test(iso);
+  return shortDate(parseISO(zoned ? iso : `${iso}Z`), today);
+}
+
+function shortDate(day: Date, today: Date): string {
   return isSameYear(day, today) ? format(day, "MMM d") : format(day, "MMM d, yyyy");
 }
 

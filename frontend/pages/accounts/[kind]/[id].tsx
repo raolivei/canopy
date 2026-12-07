@@ -18,11 +18,12 @@ import {
   type Account,
   type AccountDetail,
   type AccountTransaction,
+  accountMeta,
   formatAccountDate,
   formatRate,
   isDebt,
-  kindLabel,
 } from "@/utils/accounts";
+import { cn } from "@/utils/cn";
 import { filterByPeriod, PERIOD_CONFIGS, type TimePeriod } from "@/utils/dateFiltering";
 
 const CHART_PERIODS = PERIOD_CONFIGS.filter((p) => ["1m", "3m", "6m", "1y", "all"].includes(p.value));
@@ -70,12 +71,16 @@ function CreditMetrics({ account }: { account: Account }) {
         label="Credit limit"
         value={<Money value={account.credit_limit} currency={currency} />}
         hint={
-          account.available_credit != null ? (
+          account.available_credit == null ? (
+            "No limit recorded"
+          ) : account.available_credit < 0 ? (
+            <>
+              <Money value={-account.available_credit} currency={currency} /> over the limit
+            </>
+          ) : (
             <>
               <Money value={account.available_credit} currency={currency} /> available
             </>
-          ) : (
-            "No limit recorded"
           )
         }
       />
@@ -164,9 +169,9 @@ export default function AccountDetailPage() {
     points.length >= 2 ? { amount: points[points.length - 1].balance - points[0].balance, since: points[0].as_of } : null;
   const notFound = (router.isReady && !validPath) || isNotFound(error);
   const debt = account ? isDebt(account.kind) : false;
-  const meta = account
-    ? [account.institution, account.last4 && `•••• ${account.last4}`, kindLabel(account)].filter(Boolean).join(" · ")
-    : undefined;
+  const meta = account ? accountMeta(account, true) : undefined;
+  const metricColumns =
+    account?.kind === "loan" ? "lg:grid-cols-4" : debt ? "lg:grid-cols-3" : ""; // 4 loan, 6 credit, 2 cash cards
 
   return (
     <PageLayout title={account?.name ?? "Account"} description={meta}>
@@ -203,7 +208,7 @@ export default function AccountDetailPage() {
         <>
           <PageHeader title={account.name} description={meta} />
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <div className={cn("grid grid-cols-2 gap-3", metricColumns)}>
             {account.kind === "loan" ? (
               <LoanMetrics account={account} />
             ) : debt ? (

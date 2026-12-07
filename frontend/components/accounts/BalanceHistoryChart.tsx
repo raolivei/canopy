@@ -1,5 +1,5 @@
 import React from "react";
-import { format, parseISO } from "date-fns";
+import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { useMoney } from "@/hooks/useMoney";
@@ -17,6 +17,10 @@ interface BalanceHistoryChartProps {
 export function BalanceHistoryChart({ points, currency, seriesLabel }: BalanceHistoryChartProps) {
   const { fmt, fmtCompact } = useMoney();
   const data = points.map((p) => ({ date: p.as_of, balance: p.balance }));
+  // Two snapshots can fall in one month, so month labels would repeat; days stay unique.
+  const spanDays =
+    points.length > 1 ? differenceInCalendarDays(parseISO(points[points.length - 1].as_of), parseISO(points[0].as_of)) : 0;
+  const tickFormat = spanDays > 400 ? "MMM yy" : "MMM d";
 
   return (
     <ResponsiveContainer width="100%" height="100%">
@@ -30,7 +34,7 @@ export function BalanceHistoryChart({ points, currency, seriesLabel }: BalanceHi
         <CartesianGrid {...getGridProps()} />
         <XAxis
           dataKey="date"
-          tickFormatter={(d: string) => format(parseISO(d), "MMM yy")}
+          tickFormatter={(d: string) => format(parseISO(d), tickFormat)}
           minTickGap={28}
           {...getAxisProps()}
         />

@@ -1,7 +1,7 @@
 import React from "react";
 
 import { Badge } from "@/components/ui/Badge";
-import { type Account, formatAccountDate, STALE_AFTER_DAYS } from "@/utils/accounts";
+import { type Account, formatAccountDate, formatAccountTimestamp, STALE_AFTER_DAYS } from "@/utils/accounts";
 import { cn } from "@/utils/cn";
 
 interface BalanceDateProps {
@@ -27,7 +27,7 @@ export function BalanceDate({ account, className }: BalanceDateProps) {
     );
   }
   if (account.updated_at) {
-    return <span className={className}>Updated {formatAccountDate(account.updated_at)}</span>;
+    return <span className={className}>Updated {formatAccountTimestamp(account.updated_at)}</span>;
   }
   return <span className={className}>Balance date unknown</span>;
 }

@@ -1,8 +1,12 @@
+import { format } from "date-fns";
+
 import {
   type Account,
   accountHref,
+  accountMeta,
   cardUtilization,
   formatAccountDate,
+  formatAccountTimestamp,
   groupByInstitution,
   groupByType,
   netInView,
@@ -80,5 +84,22 @@ describe("accountHref and formatAccountDate", () => {
     expect(formatAccountDate("2026-11-30", today)).toBe("Nov 30");
     expect(formatAccountDate("2025-11-30", today)).toBe("Nov 30, 2025");
     expect(formatAccountDate("2026-11-15T00:00:00Z", today)).toBe("Nov 15");
+  });
+
+  it("reads a timestamp without a zone as UTC and shows its local date", () => {
+    const today = new Date(2026, 11, 6);
+    const local = format(new Date(Date.UTC(2026, 11, 7, 3, 10)), "MMM d");
+    expect(formatAccountTimestamp("2026-12-07T03:10:00", today)).toBe(local);
+    expect(formatAccountTimestamp("2026-12-07T03:10:00Z", today)).toBe(local);
+    expect(formatAccountTimestamp("2026-12-07T03:10:00+00:00", today)).toBe(local);
+  });
+});
+
+describe("accountMeta", () => {
+  it("leaves out the last four digits when the name already shows them", () => {
+    const card = { name: "Example Visa ****8813", institution: "Example Bank", last4: "8813", kind: "credit" as const };
+    expect(accountMeta(card, true)).toBe("Example Bank · Credit card");
+    expect(accountMeta({ ...card, name: "Travel card" }, false)).toBe("Example Bank · •••• 8813");
+    expect(accountMeta({ ...loan, liability_type: "car_loan" }, true)).toBe("Example Bank · Car loan");
   });
 });
