@@ -77,10 +77,11 @@ NEEDS_AMOUNT = {"DIV", "FEE", "DEPOSIT", "WITHDRAW"}
 POSITION_ROWS = {"BUY", "SELL", "TRANSFER_IN", "TRANSFER_OUT"}
 TRANSFERS = {"TRANSFER_IN", "TRANSFER_OUT"}
 
-# Decimal places of each column in ``trade_events``. Values are rounded to them
-# here, so a preview shows what a commit stores.
+# Decimal places and integer digits of each column in ``trade_events``
+# (Numeric(28,12), Numeric(20,6), Numeric(18,8)). Values are rounded and checked
+# here, so a preview shows what a commit stores and PostgreSQL never overflows.
 SCALES = {"quantity": 12, "price": 12, "amount": 6, "fees": 6, "fx_rate": 8}
-MAX_INTEGER_DIGITS = 14
+INTEGER_DIGITS = {"quantity": 16, "price": 16, "amount": 14, "fees": 14, "fx_rate": 10}
 
 # The Bank of Canada's Valet FX series start on the first business day of 2017.
 BOC_FX_START = date(2017, 1, 3)
@@ -193,10 +194,12 @@ def _decimal(raw: dict, key: str, result: RowResult) -> Decimal | None:
     if value is None or not value.is_finite():
         result.error(f"{key} '{text}' is not a number. Use digits and a dot, like 1234.50.")
         return None
-    if value != 0 and value.adjusted() >= MAX_INTEGER_DIGITS:
+    too_large = value != 0 and value.adjusted() >= INTEGER_DIGITS[key]
+    # Checked before rounding (quantize can't hold more digits) and after (9.9999 can round up to 10).
+    rounded = None if too_large else value.quantize(Decimal(1).scaleb(-SCALES[key]))
+    if rounded is None or (rounded != 0 and rounded.adjusted() >= INTEGER_DIGITS[key]):
         result.error(f"{key} '{text}' is too large.")
         return None
-    rounded = value.quantize(Decimal(1).scaleb(-SCALES[key]))
     if rounded != value:
         result.warnings.append(f"{key} rounded to {SCALES[key]} decimal places.")
     return rounded

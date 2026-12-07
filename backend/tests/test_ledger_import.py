@@ -81,6 +81,11 @@ def test_a_valid_buy_parses() -> None:
         ({"settlement_date": "2025-01-09"}, "settlement_date is before date."),
         ({"account_type": "margin"}, "account_type 'margin' isn't one of"),
         ({"asset_type": "nft"}, "asset_type 'nft' isn't one of"),
+        # Each column's integer digits: fx_rate is Numeric(18,8), amounts Numeric(20,6), units Numeric(28,12).
+        ({"fx_rate": "12345678901", "currency": "USD"}, "fx_rate '12345678901' is too large."),
+        ({"fees": "123456789012345"}, "fees '123456789012345' is too large."),
+        ({"price": "12345678901234567"}, "price '12345678901234567' is too large."),
+        ({"fx_rate": "9999999999.999999999", "currency": "USD"}, "fx_rate '9999999999.999999999' is too large."),
     ],
 )
 def test_row_errors(values: dict, message: str) -> None:
@@ -88,6 +93,24 @@ def test_row_errors(values: dict, message: str) -> None:
     result = parse_row(raw(**(base | {"price": "50", "currency": "CAD"} | values)), 3)
     assert result.status == "error"
     assert any(e.startswith(message) for e in result.errors), result.errors
+
+
+def test_the_largest_values_each_column_holds_are_accepted() -> None:
+    result = parse_row(
+        raw(
+            date="2025-01-10",
+            account="NR-A",
+            type="BUY",
+            ticker="XYZ",
+            quantity="9999999999999999.999999999999",
+            price="9999999999999999",
+            fees="99999999999999.999999",
+            fx_rate="9999999999.99999999",
+            currency="USD",
+        ),
+        2,
+    )
+    assert result.errors == []
 
 
 def test_type_specific_rules() -> None:
