@@ -38,7 +38,7 @@ _DIV_RE = re.compile(
 )
 
 _SHARE_TRANSFER_RE = re.compile(
-    rf"^(?P<ticker>{_TICKER})\s*-\s*(?P<name>.+?):\s*Tax-free transfer of (?P<shares>{_NUM})\s+shares?\s+(?:out of|into) the account"
+    rf"^(?P<ticker>{_TICKER})\s*-\s*(?P<name>.+?):\s*Tax-free transfer of (?P<shares>{_NUM})\s+shares?\s+(?P<direction>out of|into) the account"
 )
 
 _DIRECT_DEPOSIT_RE = re.compile(r"^Direct deposit from\s+(?P<employer>.+?)\s*$")
@@ -78,6 +78,7 @@ class ShareTransferInfo:
     ticker: str
     name: str
     shares: Decimal
+    incoming: bool = False  # "into the account" (True) or "out of the account" (False)
 
 
 @dataclass(frozen=True)
@@ -168,6 +169,7 @@ def parse_share_transfer(desc: str) -> ShareTransferInfo | None:
         ticker=m.group("ticker"),
         name=m.group("name").strip(),
         shares=shares,
+        incoming=m.group("direction") == "into",
     )
 
 
