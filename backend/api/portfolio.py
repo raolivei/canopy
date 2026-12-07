@@ -141,7 +141,7 @@ async def delete_asset(asset_id: int, db: DbSession):
 # ============== Lot Endpoints ==============
 
 
-@router.post("/lots", response_model=LotResponse)
+@router.post("/lots", response_model=LotResponse, deprecated=True)
 async def create_lot(lot_data: LotCreate, db: DbSession):
     """Add a new purchase lot (buy transaction)."""
     # Verify asset exists
@@ -182,7 +182,7 @@ async def create_lot(lot_data: LotCreate, db: DbSession):
     )
 
 
-@router.get("/lots", response_model=list[LotResponse])
+@router.get("/lots", response_model=list[LotResponse], deprecated=True)
 async def list_lots(
     db: DbSession,
     asset_id: int | None = Query(None, description="Filter by asset ID"),
@@ -219,7 +219,7 @@ async def list_lots(
     ]
 
 
-@router.put("/lots/{lot_id}/sell", response_model=LotResponse)
+@router.put("/lots/{lot_id}/sell", response_model=LotResponse, deprecated=True)
 async def sell_lot(lot_id: int, sell_data: LotSell, db: DbSession):
     """Mark a lot as sold."""
     lot = db.execute(select(Lot).where(Lot.id == lot_id)).scalar_one_or_none()
@@ -257,7 +257,7 @@ async def sell_lot(lot_id: int, sell_data: LotSell, db: DbSession):
     )
 
 
-@router.delete("/lots/{lot_id}")
+@router.delete("/lots/{lot_id}", deprecated=True)
 async def delete_lot(lot_id: int, db: DbSession):
     """Delete a lot."""
     lot = db.execute(select(Lot).where(Lot.id == lot_id)).scalar_one_or_none()

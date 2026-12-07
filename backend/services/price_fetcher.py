@@ -7,6 +7,7 @@ from decimal import Decimal
 import yfinance as yf
 from backend.db.models.asset import Asset, AssetType
 from backend.db.models.price_history import PriceHistory
+from backend.services.ledger.symbols import CANADIAN_SUFFIXES
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,12 +24,22 @@ class PriceFetcher:
         self.db = db
 
     def _get_yf_symbol(self, asset: Asset) -> str:
-        """Convert our symbol to Yahoo Finance format."""
-        symbol = asset.symbol.upper()
+        """Our symbol in Yahoo Finance format, quoted in the asset's own currency.
 
-        # Crypto needs -USD suffix
-        if asset.asset_type == AssetType.CRYPTO and not symbol.endswith("-USD"):
-            return f"{symbol}-USD"
+        - Crypto is quoted against the asset's currency (``BTC-CAD``), so a price
+          is never USD read as CAD.
+        - A CAD security without a Canadian market suffix (Wealthsimple writes
+          ``XEQT``) is the TSX listing: ``XEQT.TO``.
+        - Anything else, e.g. ``AAPL``, ``XEQT.TO`` or ``PETR4.SA``, is used as is.
+        """
+        symbol = asset.symbol.upper()
+        currency = (asset.currency or "USD").upper()
+
+        if asset.asset_type == AssetType.CRYPTO:
+            return symbol if "-" in symbol else f"{symbol}-{currency}"
+
+        if currency == "CAD" and not symbol.endswith(CANADIAN_SUFFIXES):
+            return f"{symbol}.TO"
 
         return symbol
 

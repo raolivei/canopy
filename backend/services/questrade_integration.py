@@ -12,9 +12,15 @@ https://www.questrade.com/api/documentation/getting-started
 
 import logging
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 import httpx
+from backend.db.models.asset import AssetType
+from backend.db.models.trade_ledger import TradeEvent
+from backend.services.ledger.loader import compute_ledger
+from backend.services.ledger.writer import LedgerConflict, LedgerWriter
+from sqlalchemy import select
 
 logger = logging.getLogger(__name__)
 
@@ -165,6 +171,18 @@ class QuestradeIntegrationService:
             )
         return positions
 
+    def get_symbol_currencies(self, symbol_ids: list[int]) -> dict[int, str]:
+        """Listing currency per symbol id (``USD`` for US listings, ``CAD`` for Canadian ones)."""
+        ids = sorted({i for i in symbol_ids if i})
+        found: dict[int, str] = {}
+        for start in range(0, len(ids), 100):
+            chunk = ids[start : start + 100]
+            data = self._get("symbols", params={"ids": ",".join(str(i) for i in chunk)})
+            for sym in data.get("symbols", []):
+                if sym.get("symbolId") and sym.get("currency"):
+                    found[int(sym["symbolId"])] = str(sym["currency"]).upper()
+        return found
+
     def get_balances(self, account_number: str) -> list[QuestradeBalance]:
         """Fetch balances for an account."""
         data = self._get(f"accounts/{account_number}/balances")
@@ -195,3 +213,103 @@ class QuestradeIntegrationService:
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.close()
+
+
+# ---------------------------------------------------------------------------
+# Trade ledger
+# ---------------------------------------------------------------------------
+
+LEDGER_SOURCE = "questrade"
+
+_LEDGER_ACCOUNT_TYPES = {
+    "TFSA": "tfsa",
+    "FHSA": "fhsa",
+    "RRSP": "rrsp",
+    "SRRSP": "rrsp",
+    "LRRSP": "rrsp",
+    "LIRA": "lira",
+    "RESP": "resp",
+    "FRESP": "resp",
+    "RIF": "rrif",
+    "RRIF": "rrif",
+    "SRIF": "rrif",
+    "LRIF": "rrif",
+    "PRIF": "rrif",
+    "LIF": "rrif",
+}
+
+
+def ledger_account_type(questrade_type: str) -> str:
+    """Questrade account type to the ledger's; Cash and Margin accounts are taxable."""
+    return _LEDGER_ACCOUNT_TYPES.get((questrade_type or "").strip().upper(), "non_registered")
+
+
+def record_opening_positions(
+    writer: LedgerWriter,
+    account: QuestradeAccount,
+    positions: list[QuestradePosition],
+    currencies: dict[int, str],
+    *,
+    on: date,
+) -> list[str]:
+    """Write each position the ledger doesn't hold yet as an opening balance; return warnings.
+
+    The Questrade API gives positions, not trades. A position becomes one
+    ``TRANSFER_IN`` at Questrade's average entry price, dated the day of the
+    first sync, and only when the ledger has nothing for that account and
+    security. After that the ledger is never changed from a snapshot: when the
+    quantities differ, the sync says so and the trades go in through the CSV.
+    """
+    db = writer.db
+    warnings: list[str] = []
+    ledger_account = writer.account(
+        label=f"Questrade {account.type} {account.number[-4:]}",
+        broker="questrade",
+        account_type=ledger_account_type(account.type),
+    )
+    held: dict[str, Decimal] | None = None
+    for pos in positions:
+        symbol = (pos.symbol or "").strip().upper()
+        if not symbol:
+            continue
+        currency = currencies.get(pos.symbol_id)
+        if currency is None:
+            warnings.append(f"{symbol}: Questrade didn't say which currency it trades in, so it isn't in the ledger.")
+            continue
+        try:
+            security = writer.security(symbol, currency=currency, asset_type=AssetType.STOCK)
+        except LedgerConflict as exc:
+            warnings.append(f"{symbol}: {exc}")
+            continue
+        has_events = db.execute(
+            select(TradeEvent.id).where(TradeEvent.account_id == ledger_account.id, TradeEvent.asset_id == security.id)
+        ).first()
+        if has_events is None:
+            writer.add(
+                source_ref=f"opening:{account.number}:{symbol}",
+                account=ledger_account,
+                type="TRANSFER_IN",
+                on=on,
+                asset=security,
+                quantity=pos.open_quantity,
+                price=pos.average_entry_price,
+                currency=currency,
+                notes="Opening position from Questrade, at its average entry price.",
+            )
+            if not ledger_account.is_registered:
+                warnings.append(
+                    f"{symbol} in {ledger_account.label}: opened in the ledger at Questrade's average entry price "
+                    f"on {on.isoformat()}. For the tax view this ACB is an estimate"
+                    + (f" (converted at that day's {currency} rate)" if currency != "CAD" else "")
+                    + ": import the real trades with the trade CSV."
+                )
+            continue
+        if held is None:
+            held = {p.asset: p.quantity for p in compute_ledger(db).positions if p.account.key == ledger_account.label}
+        quantity = held.get(symbol, Decimal(0))
+        if quantity != pos.open_quantity:
+            warnings.append(
+                f"{symbol} in {ledger_account.label}: the ledger holds {quantity.normalize():f}, Questrade "
+                f"{pos.open_quantity.normalize():f}. Add the missing trades with the trade CSV."
+            )
+    return warnings
