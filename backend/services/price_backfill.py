@@ -16,7 +16,7 @@ from decimal import Decimal
 from backend.db.models.asset import Asset
 from backend.db.models.price_history import PriceHistory
 from backend.db.models.trade_ledger import TradeEvent
-from backend.services.networth import CLOSE_SOURCE
+from backend.services.ledger.splits import CLOSE_SOURCE
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 

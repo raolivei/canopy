@@ -204,3 +204,18 @@ def test_insight_changes_compare_timeline_points(db) -> None:
     InsightsCalculator(db)._calculate_changes(summary)
     assert (summary.change_1m, summary.change_1m_percent) == (D("500"), D("50"))
     assert summary.change_1d == D("500")
+
+
+def test_positions_before_a_split_unadjust_the_close(db) -> None:
+    from backend.services.ledger.positions import value
+
+    seed(db)
+    v = value(db, view="account", as_of=date(2025, 2, 28), today=date(2025, 5, 1))
+    [row] = [r for r in v.rows if r.ticker == "XYZ.TO"]
+    # 10 units held before the 2-for-1 split; the stored close of 27 is in post-split units: 54 that day.
+    assert (row.quantity, row.price, row.market_value_cad) == (D("10"), D("54"), D("540"))
+    # The same figure as the timeline's holdings on that date.
+    assert timeline(db, dates=[date(2025, 2, 28)])[0].holdings == D("540")
+    # After the split the close needs no change.
+    [after] = [r for r in value(db, as_of=date(2025, 3, 31), today=date(2025, 5, 1)).rows if r.ticker == "XYZ.TO"]
+    assert (after.quantity, after.price) == (D("20"), D("28"))

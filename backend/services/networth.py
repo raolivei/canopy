@@ -35,13 +35,13 @@ from backend.db.models.liability import Liability, LiabilityBalanceHistory
 from backend.db.models.price_history import PriceHistory
 from backend.db.models.trade_ledger import TradeEvent
 from backend.services.ledger.loader import CadRates
+from backend.services.ledger.splits import CLOSE_SOURCE, later_split_factor, load_splits
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 ZERO = Decimal(0)
 STALE_DAYS = 45
 CASH_TYPES = {AssetType.BANK_ACCOUNT, AssetType.BANK_CHECKING, AssetType.BANK_SAVINGS, AssetType.CASH}
-CLOSE_SOURCE = "yahoo_close"
 
 
 @dataclass
@@ -137,10 +137,7 @@ def timeline(db: Session, *, dates: list[date] | None = None, today: date | None
         .where(TradeEvent.type.in_(("BUY", "SELL", "TRANSFER_IN", "TRANSFER_OUT", "SPLIT")))
         .order_by(TradeEvent.date, TradeEvent.id)
     ).all()
-    splits: dict[int, list[tuple[date, Decimal]]] = defaultdict(list)
-    for on, type_, _account, asset_id, quantity in events:
-        if type_ == "SPLIT" and asset_id is not None and quantity:
-            splits[asset_id].append((on, Decimal(quantity)))
+    splits = load_splits(db)
 
     # -- prices -------------------------------------------------------------------------
     held_ids = {asset_id for _, _, _, asset_id, _ in events if asset_id is not None}
@@ -170,13 +167,6 @@ def timeline(db: Session, *, dates: list[date] | None = None, today: date | None
             point.unconverted[currency] = point.unconverted.get(currency, ZERO) + amount
             return None
         return amount * found[0]
-
-    def later_split_factor(asset_id: int, on: date) -> Decimal:
-        factor = Decimal(1)
-        for split_on, ratio in splits.get(asset_id, ()):
-            if split_on > on:
-                factor *= ratio
-        return factor
 
     points: list[TimelinePoint] = []
     quantities: dict[tuple[int | None, int], Decimal] = defaultdict(Decimal)
@@ -208,7 +198,7 @@ def timeline(db: Session, *, dates: list[date] | None = None, today: date | None
                 point.unpriced.append(asset.symbol if asset else str(asset_id))
                 continue
             price, split_adjusted = quote[1]
-            units = quantity * later_split_factor(asset_id, on) if split_adjusted else quantity
+            units = quantity * later_split_factor(splits, asset_id, on) if split_adjusted else quantity
             value = to_cad(units * price, (asset.currency or "CAD").upper(), on, point)
             if value is not None:
                 point.holdings += value
