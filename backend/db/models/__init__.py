@@ -34,6 +34,7 @@ from backend.db.models.real_estate import (
     RealEstatePaymentSeries,
     RealEstateProperty,
 )
+from backend.db.models.trade_ledger import InvestmentAccount, TradeEvent
 from backend.db.models.transaction import Transaction, TransactionType
 from backend.db.models.transaction_rule import TransactionRule
 
@@ -43,6 +44,8 @@ __all__ = [
     "AssetType",
     "SyncSource",
     "Lot",
+    "InvestmentAccount",
+    "TradeEvent",
     "Dividend",
     "DividendType",
     "PriceHistory",

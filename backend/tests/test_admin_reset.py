@@ -17,6 +17,7 @@ from backend.db.base import Base
 from backend.db.models.asset import Asset, AssetType
 from backend.db.models.exchange import Exchange
 from backend.db.models.liability import Liability, LiabilityType
+from backend.db.models.trade_ledger import InvestmentAccount, TradeEvent
 from backend.db.models.transaction import Transaction, TransactionType
 from backend.services.admin import reset_all_data
 
@@ -63,12 +64,27 @@ def _seed(db: Session) -> None:
             from_asset_id=asset.id,
         )
     )
+    security = Asset(symbol="XYZ.TO", name="XYZ", asset_type=AssetType.ETF, currency="CAD")
+    account = InvestmentAccount(label="TFSA-1", broker="broker-a", account_type="tfsa", asset_id=asset.id)
+    db.add_all([security, account])
+    db.flush()
+    db.add(
+        TradeEvent(
+            account_id=account.id,
+            asset_id=security.id,
+            date=date(2026, 4, 3),
+            type="BUY",
+            quantity=Decimal("2"),
+            price=Decimal("50"),
+            currency="CAD",
+        )
+    )
     db.commit()
 
 
 def test_reset_all_data_clears_every_table(db: Session) -> None:
     _seed(db)
-    assert db.query(Asset).count() == 1
+    assert db.query(Asset).count() == 2  # the brokerage balance and one security
     assert db.query(Liability).count() == 1
     assert db.query(Transaction).count() == 1
 
@@ -79,7 +95,11 @@ def test_reset_all_data_clears_every_table(db: Session) -> None:
     assert db.query(Liability).count() == 0
     assert db.query(Transaction).count() == 0
     assert db.query(Exchange).count() == 0
+    assert db.query(TradeEvent).count() == 0
+    assert db.query(InvestmentAccount).count() == 0
     assert report.deleted["exchanges"] == 1
+    assert report.deleted["trade_events"] == 1
+    assert report.deleted["investment_accounts"] == 1
     assert report.total >= 4
     # Every seeded table appears in the report (even as zero).
     assert "assets" in report.deleted

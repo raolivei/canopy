@@ -10,6 +10,7 @@ from backend.db.models import (
     Dividend,
     Exchange,
     ImportedEvent,
+    InvestmentAccount,
     Liability,
     LiabilityBalanceHistory,
     LiabilityPayment,
@@ -22,6 +23,7 @@ from backend.db.models import (
     RealEstatePaymentSeries,
     RealEstateProperty,
     SnapshotHolding,
+    TradeEvent,
     Transaction,
 )
 from sqlalchemy.orm import Session
@@ -40,6 +42,8 @@ _DELETE_ORDER = [
     ("portfolio_review_lines", PortfolioReviewLine),
     ("portfolio_reviews", PortfolioReview),
     ("dividends", Dividend),
+    ("trade_events", TradeEvent),
+    ("investment_accounts", InvestmentAccount),
     ("lots", Lot),
     ("transactions", Transaction),
     ("exchanges", Exchange),
