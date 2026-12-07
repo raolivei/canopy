@@ -12,6 +12,8 @@ from backend.db.models.asset import Asset, AssetType, SyncSource
 from backend.db.models.lot import Lot
 from backend.db.models.transaction import Transaction as TransactionModel
 from backend.db.session import DbSession
+from backend.services.integrations.coinstats.client import CoinStatsClient, CoinStatsError
+from backend.services.integrations.coinstats.sync import parse_exclusions, sync_coinstats
 from backend.services.wise_integration import WISE_SYNC_CURRENCIES
 
 router = APIRouter(prefix="/v1/integrations", tags=["integrations"])
@@ -521,6 +523,52 @@ async def sync_questrade(request: QuestradeConnectRequest, db: DbSession):
         ledger_events_added=ledger.stats.added,
         ledger_warnings=ledger_warnings,
     )
+
+
+# ==================== CoinStats ====================
+
+
+class CoinStatsSyncResponse(BaseModel):
+    """Result of reading CoinStats holdings into the trade ledger."""
+
+    portfolios: list[str]
+    excluded: list[str]
+    holdings_seen: int
+    events_added: int
+    accounts_created: list[str]
+    warnings: list[str]
+    credits_used: int
+
+
+@router.get("/coinstats/status")
+async def get_coinstats_status():
+    """Whether a CoinStats key is configured. The key itself is never returned."""
+    settings = get_settings()
+    return {
+        "configured": bool((settings.coinstats_api_key or "").strip()),
+        "excluded_portfolios": sorted(parse_exclusions(settings.coinstats_exclude_portfolios)),
+    }
+
+
+@router.post("/coinstats/sync", response_model=CoinStatsSyncResponse)
+def sync_coinstats_holdings(db: DbSession) -> CoinStatsSyncResponse:
+    """Add CoinStats holdings the ledger lacks as opening positions (docs/TRADE_LEDGER.md)."""
+    settings = get_settings()
+    key = (settings.coinstats_api_key or "").strip()
+    if not key:
+        raise HTTPException(status_code=400, detail="COINSTATS_API_KEY is not configured.")
+    try:
+        report = sync_coinstats(
+            db,
+            CoinStatsClient(api_key=key),
+            on=date.today(),
+            exclude=parse_exclusions(settings.coinstats_exclude_portfolios),
+        )
+    except CoinStatsError as exc:
+        db.rollback()
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+    db.commit()
+    return CoinStatsSyncResponse(**report.__dict__)
 
 
 # ==================== Integration Status ====================
