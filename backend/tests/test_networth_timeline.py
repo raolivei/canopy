@@ -1,0 +1,206 @@
+"""Canonical net-worth timeline, daily close backfill and the daily job. Synthetic data only.
+
+Ledger: NR-A buys 10 XYZ.TO on 2025-01-10, XYZ.TO splits 2-for-1 on 2025-03-15, NR-A sells 5 on
+2025-04-10, and buys 1 ABC (USD, never priced) on 2025-02-10. Yahoo closes are split-adjusted, so
+the 10 units held before the split are valued as 20 at those closes.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from decimal import Decimal as D
+
+from backend.db.models.account_balance_history import AccountBalanceHistory
+from backend.db.models.asset import Asset, AssetType
+from backend.db.models.fx_rate import FxRate
+from backend.db.models.liability import Liability, LiabilityBalanceHistory
+from backend.db.models.price_history import PriceHistory
+from backend.db.models.trade_ledger import InvestmentAccount, TradeEvent
+from backend.jobs import daily
+from backend.services.networth import month_ends, timeline
+from backend.services.price_backfill import backfill_closes
+
+POINTS = [date(2025, 1, 31), date(2025, 2, 28), date(2025, 3, 31), date(2025, 4, 30)]
+
+
+def _close(asset: Asset, on: date, price: str, source: str = "yahoo_close") -> PriceHistory:
+    return PriceHistory(
+        asset=asset, price=D(price), fetched_at=datetime(on.year, on.month, on.day, tzinfo=UTC), source=source
+    )
+
+
+def seed(db) -> dict:
+    xyz = Asset(symbol="XYZ.TO", name="XYZ", asset_type=AssetType.ETF, currency="CAD")
+    abc = Asset(symbol="ABC", name="ABC", asset_type=AssetType.STOCK, currency="USD")
+    chequing = Asset(symbol="BANK-1", name="Chequing", asset_type=AssetType.BANK_CHECKING, currency="CAD")
+    usd = Asset(symbol="BANK-2", name="USD savings", asset_type=AssetType.BANK_SAVINGS, currency="USD")
+    brl = Asset(symbol="BANK-3", name="BRL account", asset_type=AssetType.BANK_ACCOUNT, currency="BRL")
+    card = Liability(name="Card", institution="Bank X", liability_type="credit_card", currency="CAD")
+    account = InvestmentAccount(label="NR-A", broker="broker-a", account_type="non_registered")
+    db.add_all([xyz, abc, chequing, usd, brl, card, account])
+    db.flush()
+
+    def event(on: date, type_: str, asset: Asset, quantity: str, account_id=account.id, price="10") -> TradeEvent:
+        return TradeEvent(
+            account_id=account_id,
+            asset_id=asset.id,
+            date=on,
+            type=type_,
+            quantity=D(quantity),
+            price=D(price) if type_ in ("BUY", "SELL") else None,
+            currency=asset.currency,
+            source="manual",
+        )
+
+    db.add_all(
+        [
+            event(date(2025, 1, 10), "BUY", xyz, "10"),
+            event(date(2025, 2, 10), "BUY", abc, "1"),
+            event(date(2025, 3, 15), "SPLIT", xyz, "2", account_id=None),
+            event(date(2025, 4, 10), "SELL", xyz, "5"),
+            _close(xyz, date(2025, 1, 31), "26"),
+            _close(xyz, date(2025, 2, 28), "27"),
+            _close(xyz, date(2025, 3, 31), "28"),
+            _close(xyz, date(2025, 4, 30), "29"),
+            AccountBalanceHistory(
+                asset_id=chequing.id, as_of_date=date(2025, 1, 15), balance=D("1000"), currency="CAD"
+            ),
+            AccountBalanceHistory(
+                asset_id=chequing.id, as_of_date=date(2025, 3, 20), balance=D("1200"), currency="CAD"
+            ),
+            AccountBalanceHistory(asset_id=usd.id, as_of_date=date(2025, 1, 20), balance=D("100"), currency="USD"),
+            AccountBalanceHistory(asset_id=brl.id, as_of_date=date(2025, 1, 20), balance=D("50"), currency="BRL"),
+            LiabilityBalanceHistory(
+                liability_id=card.id, balance=D("300"), recorded_at=datetime(2025, 2, 5, tzinfo=UTC)
+            ),
+            FxRate(pair="USDCAD", as_of_date=date(2025, 1, 2), rate=D("1.40"), source="bank_of_canada"),
+        ]
+    )
+    db.commit()
+    return {"xyz": xyz, "abc": abc}
+
+
+def test_points_value_holdings_and_carry_balances_forward(db) -> None:
+    seed(db)
+    points = timeline(db, dates=POINTS, today=date(2025, 5, 1))
+
+    summary = [(p.date, p.holdings, p.cash, p.debt, p.net_worth, p.unpriced, p.stale_accounts) for p in points]
+    assert summary == [
+        # 10 units before the split, at a split-adjusted 26: 20 x 26. Cash 1000 + 100 USD x 1.40.
+        (date(2025, 1, 31), D("520"), D("1140"), D("0"), D("1660"), [], 0),
+        # ABC is held from February but has no price: listed, not valued.
+        (date(2025, 2, 28), D("540"), D("1140"), D("300"), D("1380"), ["ABC"], 0),
+        # After the split: 20 x 28. The card and both January balances are over 45 days old.
+        (date(2025, 3, 31), D("560"), D("1340"), D("300"), D("1600"), ["ABC"], 3),
+        # 5 sold: 15 x 29.
+        (date(2025, 4, 30), D("435"), D("1340"), D("300"), D("1475"), ["ABC"], 3),
+    ]
+    # No BRL rate: the balance stays out of the totals and every point says so.
+    assert all(p.unconverted == {"BRL": D("50")} and not p.complete for p in points)
+
+
+def test_an_unlinked_investment_balance_counts_as_investments(db) -> None:
+    rrsp = Asset(symbol="RRSP-1", name="RRSP", asset_type=AssetType.RETIREMENT_RRSP, currency="CAD")
+    db.add(rrsp)
+    db.flush()
+    db.add(AccountBalanceHistory(asset_id=rrsp.id, as_of_date=date(2025, 1, 31), balance=D("5000"), currency="CAD"))
+    db.commit()
+    [point] = timeline(db, dates=[date(2025, 1, 31)])
+    assert (point.investments, point.holdings, point.cash, point.complete) == (D("5000"), D("0"), D("0"), True)
+
+
+def test_month_ends_and_default_dates(db) -> None:
+    assert month_ends(date(2024, 11, 15), date(2025, 1, 10)) == [
+        date(2024, 11, 30),
+        date(2024, 12, 31),
+        date(2025, 1, 10),
+    ]
+    seed(db)
+    points = timeline(db, today=date(2025, 3, 5))
+    assert [p.date for p in points] == [date(2025, 1, 31), date(2025, 2, 28), date(2025, 3, 5)]
+
+
+def test_timeline_endpoint(client, db) -> None:
+    seed(db)
+    body = client.get("/v1/networth/timeline", params={"start": "2025-01-01", "end": "2025-02-28"}).json()
+    assert [(p["date"], p["net_worth"], p["complete"]) for p in body["points"]] == [
+        ("2025-01-31", 1660.0, False),
+        ("2025-02-28", 1380.0, False),
+    ]
+    assert body["points"][1]["unpriced"] == ["ABC"] and body["stale_after_days"] == 45
+    assert client.get("/v1/networth/timeline", params={"start": "2025-03-01", "end": "2025-02-01"}).status_code == 422
+
+
+def test_closes_are_backfilled_once(db) -> None:
+    assets = seed(db)
+    asked: list[tuple[str, date]] = []
+
+    def fetch(asset: Asset, start: date):
+        asked.append((asset.symbol, start))
+        if asset.symbol == "ABC":
+            return []
+        return [(date(2025, 4, 30), D("29")), (date(2025, 5, 1), D("30")), (date(2025, 5, 2), D("31"))]
+
+    report = backfill_closes(db, fetch)
+    db.commit()
+    # XYZ.TO resumes after its last stored close; ABC has none, from its first event.
+    assert sorted(asked) == [("ABC", date(2025, 2, 10)), ("XYZ.TO", date(2025, 4, 30))]
+    assert (report.assets, report.closes_added, report.without_prices) == (2, 2, ["ABC"])
+    stored = db.query(PriceHistory).filter_by(asset_id=assets["xyz"].id, source="yahoo_close").count()
+    assert stored == 6
+    assert backfill_closes(db, fetch).closes_added == 0
+
+
+class FakeFetcher:
+    def update_asset_price(self, asset: Asset) -> bool:
+        return asset.symbol == "XYZ.TO"
+
+    def fetch_daily_closes(self, asset: Asset, start: date):
+        return []
+
+
+def test_daily_job_steps_run_independently(db) -> None:
+    seed(db)
+
+    def boom() -> str:
+        raise RuntimeError("down")
+
+    assert daily.run(db, [("prices", lambda: daily.refresh_prices(db, fetcher=FakeFetcher()))]) == 0
+    assert daily.refresh_prices(db, fetcher=FakeFetcher()).startswith("1/2 current prices")
+    assert daily.run(db, [("one", boom), ("two", lambda: "ok")]) == 1
+
+    urls: list[str] = []
+
+    def boc(url: str) -> dict:
+        urls.append(url)
+        return {"observations": []}
+
+    assert daily.refresh_rates(db, today=date(2025, 5, 1), http_get=boc) == "1 currencies, 0 rates stored"
+    # USD only (the ledger's currencies besides CAD), from a week before the newest cached rate.
+    assert len(urls) == 1 and "FXUSDCAD" in urls[0] and "start_date=2025-01-10" in urls[0]
+    assert daily.sync_coinstats_step(db, today=date(2025, 5, 1)) == "skipped (no key)"
+
+
+def test_insight_changes_compare_timeline_points(db) -> None:
+    from datetime import timedelta
+    from types import SimpleNamespace
+
+    from backend.services.insights_calculator import InsightsCalculator
+
+    today = date.today()
+    bank = Asset(symbol="BANK-9", name="Chequing", asset_type=AssetType.BANK_CHECKING, currency="CAD")
+    db.add(bank)
+    db.flush()
+    db.add_all(
+        [
+            AccountBalanceHistory(
+                asset_id=bank.id, as_of_date=today - timedelta(days=40), balance=D("1000"), currency="CAD"
+            ),
+            AccountBalanceHistory(asset_id=bank.id, as_of_date=today, balance=D("1500"), currency="CAD"),
+        ]
+    )
+    db.commit()
+    summary = SimpleNamespace(change_1d=None, change_1m=None, change_ytd=None)
+    InsightsCalculator(db)._calculate_changes(summary)
+    assert (summary.change_1m, summary.change_1m_percent) == (D("500"), D("50"))
+    assert summary.change_1d == D("500")

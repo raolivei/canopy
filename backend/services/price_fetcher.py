@@ -1,7 +1,7 @@
 """Price fetching service using Yahoo Finance API."""
 
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import yfinance as yf
@@ -105,6 +105,20 @@ class PriceFetcher:
             logger.error(f"Error fetching history for {symbol}: {e}")
             return []
 
+    def fetch_daily_closes(self, asset: Asset, start: date) -> list[tuple[date, Decimal]]:
+        """Daily closes since ``start``, in the asset's currency (see :meth:`_get_yf_symbol`)."""
+        symbol = self._get_yf_symbol(asset)
+        try:
+            hist = yf.Ticker(symbol).history(start=start.isoformat(), interval="1d", auto_adjust=False)
+        except Exception as e:  # noqa: BLE001 - one bad symbol must not stop the others
+            logger.error(f"Error fetching closes for {symbol}: {e}")
+            return []
+        if hist.empty:
+            return []
+        return [
+            (index.date(), Decimal(str(row["Close"]))) for index, row in hist.iterrows() if row["Close"] == row["Close"]
+        ]
+
     def update_asset_price(self, asset: Asset) -> bool:
         """Update the current price for an asset.
 
@@ -128,6 +142,8 @@ class PriceFetcher:
         history = PriceHistory(
             asset_id=asset.id,
             price=price,
+            currency=(asset.currency or "")[:3] or None,
+            source="yahoo",
         )
         self.db.add(history)
         self.db.commit()

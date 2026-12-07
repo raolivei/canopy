@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, Index, Numeric, func
+from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.db.base import Base
@@ -24,6 +24,11 @@ class PriceHistory(Base):
     # Price data
     price: Mapped[Decimal] = mapped_column(Numeric(precision=18, scale=8))
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    # Quote currency of ``price`` (the asset's currency when it was fetched) and where it came
+    # from: "yahoo" for a live quote, "yahoo_close" for a daily close backfilled by the daily job.
+    # Rows written before these columns existed have neither and are read in the asset's currency.
+    currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    source: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     # Relationships
     asset: Mapped["Asset"] = relationship("Asset", back_populates="price_history")
