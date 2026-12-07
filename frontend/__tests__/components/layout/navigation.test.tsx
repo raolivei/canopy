@@ -74,8 +74,9 @@ describe("navItemIsActive", () => {
   it.each([
     ["/", "/", true],
     ["/accounts", "/", false],
-    ["/portfolio", "/portfolio", true],
-    ["/portfolio/wealthsimple-import", "/portfolio", false],
+    ["/investments", "/investments", true],
+    ["/investments/XYZ.TO", "/investments", true],
+    ["/portfolio/wealthsimple-import", "/investments", false],
     ["/portfolio/wealthsimple-import", "/import", true],
     ["/settings/integrations", "/settings", false],
     ["/settings/integrations", "/settings/integrations", true],

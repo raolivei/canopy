@@ -194,7 +194,7 @@ export default function Accounts() {
     <PageLayout title="Accounts" description="Cash, credit cards and loans in one place.">
       <PageHeader
         title="Accounts"
-        description="Cash, credit cards and loans in one place. Investments are on Portfolio."
+        description="Cash, credit cards and loans in one place. Investments have their own page."
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <CurrencyViewToggle />
@@ -339,14 +339,14 @@ export default function Accounts() {
           </div>
 
           <Link
-            href="/portfolio"
+            href="/investments"
             className={cn(
               "mt-8 flex items-center justify-between gap-3 rounded-lg border border-dashed border-line-strong px-4 py-3",
               "text-sm text-ink-muted transition-colors hover:bg-muted/60 hover:text-ink",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
             )}
           >
-            <span>Investment accounts are on Portfolio</span>
+            <span>Holdings, average cost and gains are on Investments</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </>

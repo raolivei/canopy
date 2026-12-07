@@ -52,9 +52,9 @@ export const walletSections: NavSection[] = [
       },
       {
         name: "Investments",
-        href: "/portfolio",
+        href: "/investments",
         icon: TrendingUp,
-        keywords: ["holdings", "portfolio", "stocks", "etf", "crypto", "average cost"],
+        keywords: ["holdings", "portfolio", "stocks", "etf", "crypto", "average cost", "acb", "dividends", "gains"],
       },
     ],
   },
@@ -130,7 +130,6 @@ export function navItemIsActive(pathname: string, href: string): boolean {
   if (pathname === href) return true;
   if (href === "/") return false;
   if (href === "/settings") return pathname === "/settings";
-  if (href === "/portfolio" && IMPORT_PATHS.includes(pathname)) return false;
   const prefix = href.endsWith("/") ? href : `${href}/`;
   return pathname.startsWith(prefix);
 }
