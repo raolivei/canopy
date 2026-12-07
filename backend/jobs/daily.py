@@ -1,13 +1,14 @@
-"""The daily job: rates, prices, CoinStats. Run as ``python -m backend.jobs.daily``.
+"""The daily job: rates, CoinStats, prices. Run as ``python -m backend.jobs.daily``.
 
 Each step runs on its own; one failing doesn't stop the others, and the job
 exits non-zero if any failed, so the CronJob shows it. The log has counts and
 step names only: no amounts, symbols with quantities, or keys.
 
 1. Bank of Canada rates for every currency in the ledger, plus USD.
-2. Current prices for every ledger security, and the daily closes missing
+2. CoinStats holdings, when ``COINSTATS_API_KEY`` is set (before prices, so a
+   newly synced coin is priced the same day).
+3. Current prices for every ledger security, and the daily closes missing
    since each one's first event.
-3. CoinStats holdings, when ``COINSTATS_API_KEY`` is set.
 """
 
 from __future__ import annotations
@@ -103,8 +104,8 @@ def main() -> int:
             db,
             [
                 ("rates", lambda: refresh_rates(db, today=today)),
-                ("prices", lambda: refresh_prices(db)),
                 ("coinstats", lambda: sync_coinstats_step(db, today=today)),
+                ("prices", lambda: refresh_prices(db)),
             ],
         )
 
