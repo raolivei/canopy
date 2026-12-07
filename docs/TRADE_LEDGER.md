@@ -23,7 +23,7 @@ are ignored with a warning. Required columns: `date`, `account`, `type`,
 | `broker` | Where the account is held. Needed once for a new account. |
 | `account_type` | `tfsa`, `rrsp`, `fhsa`, `resp`, `rrif`, `lira` or `non_registered` (`taxable` and `non-registered` are accepted). Needed once for a new account. |
 | `type` | `BUY`, `SELL`, `DIV`, `FEE`, `TRANSFER_IN`, `TRANSFER_OUT`, `SPLIT`, `DEPOSIT`, `WITHDRAW`. |
-| `ticker` | The security, with its market suffix: `XYZ.TO`, `SAMP3.SA`, `TOKEN`. |
+| `ticker` | The security, with its market suffix: `XYZ.TO`, `SAMP3.SA`, `TOKEN`. Canadian listings need theirs (`.TO`, `.V`, `.NE`, `.CN`): Wealthsimple and Questrade record them that way, and the ACB pool is per symbol. A new CAD security without one gets a warning. |
 | `quantity` | Units, above zero. For `SPLIT`, the ratio of new to old units (`2` for 2-for-1, `0.1` for 1-for-10). |
 | `price` | Price per unit in `currency`, before fees. |
 | `amount` | Cash amount for `DIV`, `FEE`, `DEPOSIT`, `WITHDRAW`. On a `BUY` or `SELL` it is only checked against `quantity x price ± fees` (a warning if it differs). |
@@ -74,6 +74,71 @@ identical rows before it in the same file. So:
 
 Limitation: a corrected row (a different price, say) is a new row, and is
 imported next to the old one. Use `ref` where the broker provides one.
+
+## Other ways in
+
+### Wealthsimple statements
+
+Importing Wealthsimple monthly statements (`/v1/wealthsimple-import`) writes
+every investment-account row to the ledger, keyed by the statement row, so
+re-importing never duplicates:
+
+- `BUY` and `SELL` use the trade date, with the cash date as `settlement_date`.
+  Fees are the difference between the cash paid or received and
+  `quantity x price`; a difference below zero is cent rounding and counts as
+  no fee.
+- A trade whose description has an FX rate and whose cash is in CAD is a
+  US-listed trade: it is recorded in USD at that rate, so its CAD cost is the
+  CAD actually paid.
+- Tickers are recorded with their market suffix: a CAD trade of `XEQT` is
+  `XEQT.TO`, so it shares one ACB pool with the same security from a CSV or
+  Questrade.
+- In-kind moves between two Wealthsimple accounts pair on security, units and
+  date. A move to or from another broker stays unmatched and is flagged.
+- Dividends, contributions and transfers in, withdrawals and transfers out,
+  and account fees are recorded. Interest, withholding tax and promotions are
+  not.
+- Each account becomes `Wealthsimple <label>`. TFSA, FHSA and RRSP accounts
+  are registered; Crypto and Emerging are assumed taxable, and the import says
+  so for Emerging. Correct a type with `PATCH /v1/ledger/accounts/{id}`.
+- Statements imported before the ledger existed fill it when imported again.
+
+### Questrade
+
+The Questrade API gives positions, not trades. On sync, each position the
+ledger doesn't hold yet becomes one `TRANSFER_IN` at Questrade's average entry
+price, dated that day, in the symbol's listing currency. After that the
+ledger is never changed from a snapshot: when quantities differ, the sync
+reports it and the missing trades go in through the CSV.
+
+In a taxable account that opening row is an estimate for the tax view: its
+date is the sync day and a USD holding converts at that day's rate. The sync
+says so; replace it with the real trades for an exact ACB.
+
+### By hand
+
+- `POST /v1/ledger/events` takes one event with the same fields and rules as a
+  CSV row. Entering the same event twice records it twice.
+- `PATCH /v1/ledger/events/{id}` fixes `price`, `fees`, `fx_rate_to_cad`,
+  `transfer_id`, `settlement_date` or `notes`: usually what a flag asks for.
+- `DELETE /v1/ledger/events/{id}` removes manual and CSV events. Broker events
+  would come back on the next import, so they are corrected instead.
+
+## Reading the ledger
+
+- `GET /v1/portfolio/positions?view=account|tax&as_of=YYYY-MM-DD` values every
+  holding (account view) or ACB pool (tax view): quantity, average cost and
+  cost in the security's currency and in CAD, price, market value, unrealized
+  gain and %, weight and flags.
+  - Today uses each asset's latest fetched price. A past date uses that day's
+    ledger and the last stored close on or before it.
+  - Market values convert at the latest Bank of Canada rate on or before the
+    date; the rates used are listed with their dates.
+  - A missing price or rate leaves that market value unknown, and the totals
+    report `complete: false`.
+- `GET /v1/portfolio/realized?view=account|tax&year=` lists sales and their
+  gains, with the CAD total per tax year.
+- `GET /v1/portfolio/income?year=` lists dividends.
 
 ## Bank of Canada rates
 

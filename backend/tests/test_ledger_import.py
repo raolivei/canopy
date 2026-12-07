@@ -334,14 +334,14 @@ def test_security_rules(db) -> None:
 
 
 def test_transfer_legs_are_checked_across_files(db) -> None:
-    out_leg = nr(date="2025-06-02", type="TRANSFER_OUT", ticker="XYZ", quantity="10", transfer_id="t-9")
+    out_leg = nr(date="2025-06-02", type="TRANSFER_OUT", ticker="XYZ.TO", quantity="10", transfer_id="t-9")
     in_leg = {
         "date": "2025-06-04",
         "account": "NR-B",
         "broker": "broker-b",
         "account_type": "non_registered",
         "type": "TRANSFER_IN",
-        "ticker": "XYZ",
+        "ticker": "XYZ.TO",
         "quantity": "10",
         "currency": "CAD",
         "transfer_id": "t-9",
@@ -349,7 +349,7 @@ def test_transfer_legs_are_checked_across_files(db) -> None:
     first = TradeCsvImporter(db).commit(to_csv(out_leg))
     db.commit()
     assert first.rows[0].warnings == [
-        "No TRANSFER_IN for transfer t-9 and XYZ yet. Until it is imported, these units leave the ledger."
+        "No TRANSFER_IN for transfer t-9 and XYZ.TO yet. Until it is imported, these units leave the ledger."
     ]
 
     second = TradeCsvImporter(db).preview(to_csv(in_leg))
@@ -357,7 +357,7 @@ def test_transfer_legs_are_checked_across_files(db) -> None:
 
     lone = TradeCsvImporter(db).preview(to_csv(in_leg | {"transfer_id": "t-10"}))
     assert lone.rows[0].warnings == [
-        "No TRANSFER_OUT for transfer t-10 and XYZ yet. Until it is imported, these units have no cost."
+        "No TRANSFER_OUT for transfer t-10 and XYZ.TO yet. Until it is imported, these units have no cost."
     ]
 
 
@@ -529,3 +529,24 @@ def test_api_refuses_a_file_with_errors(client, db) -> None:
     assert (detail["committed"], detail["rows_error"]) == (False, 1)
     assert detail["rows"][0]["errors"] == ["BUY needs a price."]
     assert db.query(TradeEvent).count() == 0
+
+
+def test_a_cad_ticker_without_a_market_suffix_is_flagged_once(db) -> None:
+    report = TradeCsvImporter(db).preview(
+        to_csv(
+            nr(date="2025-01-10", type="BUY", ticker="XEQ", quantity="1", price="10"),
+            nr(date="2025-01-11", type="BUY", ticker="XEQ", quantity="1", price="10"),
+            nr(date="2025-01-11", type="BUY", ticker="COIN", quantity="1", price="10", asset_type="crypto"),
+            nr(date="2025-01-11", type="BUY", ticker="XEQ.TO", quantity="1", price="10"),
+        )
+    )
+    assert [r.warnings for r in report.rows] == [
+        [
+            "XEQ is a new CAD security with no market suffix. Wealthsimple and Questrade record Canadian "
+            "listings as XEQ.TO; use that, so all your accounts share one ACB pool. For crypto, set asset_type "
+            "to crypto."
+        ],
+        [],
+        [],
+        [],
+    ]

@@ -109,7 +109,7 @@ def test_buy_row_creates_lot_and_ticker_asset(db: Session) -> None:
     WealthsimpleImporter(db).ingest([_tfsa_file()])
     db.commit()
 
-    ticker_asset = db.execute(select(Asset).where(Asset.symbol == "QCN")).scalar_one()
+    ticker_asset = db.execute(select(Asset).where(Asset.symbol == "QCN.TO")).scalar_one()
     lots = db.execute(select(Lot).where(Lot.asset_id == ticker_asset.id)).scalars().all()
     assert len(lots) == 1
     assert lots[0].quantity == Decimal("0.2994")
@@ -253,3 +253,172 @@ def test_multi_file_drop_classifies_all_three(db: Session) -> None:
     assert summary.transactions_added > 0
     assert summary.account_snapshots_added >= 1
     assert summary.liability_snapshots_added >= 1
+
+
+# ---------------------------------------------------------------------------
+# Trade ledger (#155). Synthetic rows only.
+# ---------------------------------------------------------------------------
+
+from datetime import date  # noqa: E402
+
+from backend.db.models.trade_ledger import InvestmentAccount, TradeEvent  # noqa: E402
+from backend.services.ledger.loader import compute_ledger  # noqa: E402
+
+D = Decimal
+
+
+SYNTHETIC_TFSA = "TFSA-monthly-statement-transactions-TESTTFSA01CAD-2025-12-01.csv"
+
+
+def _synthetic_tfsa() -> tuple[str, str]:
+    return (SYNTHETIC_TFSA, TFSA_CSV)
+
+
+def _events(db: Session) -> list[tuple]:
+    rows = db.execute(
+        select(TradeEvent, InvestmentAccount.label, Asset.symbol)
+        .join(InvestmentAccount, InvestmentAccount.id == TradeEvent.account_id)
+        .outerjoin(Asset, Asset.id == TradeEvent.asset_id)
+        .order_by(TradeEvent.date, TradeEvent.id)
+    ).all()
+    return [
+        (label, e.type, symbol, e.quantity, e.price, e.amount, e.fees, e.currency, e.fx_rate_to_cad)
+        for e, label, symbol in rows
+    ]
+
+
+def test_investment_rows_become_ledger_events(db: Session) -> None:
+    summary = WealthsimpleImporter(db).ingest([_synthetic_tfsa()])
+    db.commit()
+
+    account = db.execute(select(InvestmentAccount)).scalar_one()
+    statement_asset = db.execute(select(Asset).where(Asset.symbol == "WS:TESTTFSA01CAD")).scalar_one()
+    assert (account.label, account.account_type, account.broker) == ("Wealthsimple TFSA", "tfsa", "wealthsimple")
+    assert account.asset_id == statement_asset.id
+    # 0.2994 x 191.55 = 57.35007 against 57.35 paid: cent rounding, not a negative fee, so fees are 0.
+    assert _events(db) == [
+        ("Wealthsimple TFSA", "DIV", "ZAG.TO", None, None, D("3.97"), D("0"), "CAD", None),
+        ("Wealthsimple TFSA", "BUY", "QCN.TO", D("0.2994"), D("191.55"), None, D("0"), "CAD", None),
+        ("Wealthsimple TFSA", "FEE", None, None, None, D("5.00"), D("0"), "CAD", None),
+    ]
+    # Canadian listings get their market suffix, as in the trade CSV, so both land in one ACB pool.
+    assert db.execute(select(Asset.currency).where(Asset.symbol == "QCN.TO")).scalar_one() == "CAD"
+    assert db.execute(select(Asset).where(Asset.symbol == "QCN")).first() is None
+    assert summary.ledger_events_added == 3 and summary.files[0].ledger_events_added == 3
+    position = compute_ledger(db).positions[0]
+    assert (position.asset, position.cost) == ("QCN.TO", D("57.35007"))
+
+
+FX_CSV = (
+    '"date","transaction","description","amount","balance","currency"\n'
+    '"2026-03-04","BUY","ABC - Sample Corp: Bought 2.0000 shares at $100.00 per share (executed at 2026-03-03), FX Rate: 1.4000","-282.80","-282.80","CAD"\n'
+    '"2026-03-20","SELL","ABC - Sample Corp: Sold 1.0000 shares at $110.00 per share (executed at 2026-03-19), FX Rate: 1.4000","152.46","-130.34","CAD"\n'
+    '"2026-03-25","SELL","Not a trade description the parser knows","10.00","-120.34","CAD"\n'
+)
+
+
+def test_us_trades_settled_in_cad_are_recorded_in_usd(db: Session) -> None:
+    summary = WealthsimpleImporter(db).ingest(
+        [("TFSA-monthly-statement-transactions-TESTTFSA01CAD-2026-03-01.csv", FX_CSV)]
+    )
+    db.commit()
+
+    # Buy: 282.80 CAD / 1.40 = 202.00 USD for 200.00 of shares, so 2.00 USD of fees.
+    # Sell: 152.46 CAD / 1.40 = 108.90 USD for 110.00 of shares, so 1.10 USD of fees.
+    assert _events(db) == [
+        ("Wealthsimple TFSA", "BUY", "ABC", D("2"), D("100"), None, D("2"), "USD", D("1.4")),
+        ("Wealthsimple TFSA", "SELL", "ABC", D("1"), D("110"), None, D("1.1"), "USD", D("1.4")),
+    ]
+    sale = compute_ledger(db).realized[0]
+    assert (sale.proceeds, sale.cost, sale.gain) == (D("108.9"), D("101"), D("7.9"))
+    event = db.execute(select(TradeEvent).where(TradeEvent.type == "BUY")).scalar_one()
+    assert (event.date, event.settlement_date) == (date(2026, 3, 3), date(2026, 3, 4))
+    assert db.execute(select(Asset.currency).where(Asset.symbol == "ABC")).scalar_one() == "USD"
+    assert summary.files[0].warnings == [
+        "SELL on 2026-03-25 wasn't understood, so it is not in the trade ledger. Add it with the trade CSV."
+    ]
+
+
+def test_in_kind_moves_between_wealthsimple_accounts_keep_their_cost(db: Session) -> None:
+    out_file = (
+        "TFSA-monthly-statement-transactions-TESTTFSA01CAD-2026-01-01.csv",
+        '"date","transaction","description","amount","balance","currency"\n'
+        '"2026-01-05","BUY","XYZ - Sample ETF: Bought 10.0000 shares at $20.00 per share (executed at 2026-01-05)","-200.00","-200.00","CAD"\n'
+        '"2026-01-20","TRFOUTTF","XYZ - Sample ETF: Tax-free transfer of 10.0000 shares out of the account (executed at 2026-01-20)","0.00","-200.00","CAD"\n',
+    )
+    in_file = (
+        "TFSA Long-monthly-statement-transactions-TESTLONG02CAD-2026-01-01.csv",
+        '"date","transaction","description","amount","balance","currency"\n'
+        '"2026-01-20","TRFINTF","XYZ - Sample ETF: Tax-free transfer of 10.0000 shares into the account (executed at 2026-01-20)","0.00","0.00","CAD"\n',
+    )
+    WealthsimpleImporter(db).ingest([in_file, out_file])
+    db.commit()
+
+    result = compute_ledger(db)
+    assert result.flags == ()
+    [position] = result.positions
+    assert (position.account.key, position.quantity, position.cost) == ("Wealthsimple TFSA Long", D("10"), D("200"))
+    assert position.asset == "XYZ.TO"
+    assert position.first_acquired == date(2026, 1, 5)
+
+
+def test_reimporting_backfills_the_ledger_without_new_transactions(db: Session) -> None:
+    WealthsimpleImporter(db).ingest([_synthetic_tfsa()])
+    db.commit()
+    db.query(TradeEvent).delete()  # as if the statements were imported before the ledger existed
+    db.commit()
+    transactions = db.query(Transaction).count()
+
+    again = WealthsimpleImporter(db).ingest([_synthetic_tfsa()])
+    db.commit()
+    assert again.ledger_events_added == 3 and again.transactions_added == 0
+    assert db.query(Transaction).count() == transactions
+
+    third = WealthsimpleImporter(db).ingest([_synthetic_tfsa()])
+    db.commit()
+    assert third.ledger_events_added == 0 and db.query(TradeEvent).count() == 3
+
+
+def test_cash_accounts_stay_out_of_the_ledger_and_assumed_types_are_reported(db: Session) -> None:
+    WealthsimpleImporter(db).ingest(
+        [("Chequing-monthly-statement-transactions-TESTCHQ003CAD-2025-12-01.csv", CHEQUING_CSV)]
+    )
+    assert db.query(InvestmentAccount).count() == 0
+
+    emerging = WealthsimpleImporter(db).ingest(
+        [("Emerging -monthly-statement-transactions-TESTEMG004CAD-2026-03-01.csv", TFSA_CSV)]
+    )
+    account = db.execute(select(InvestmentAccount)).scalar_one()
+    assert account.account_type == "non_registered"
+    assert emerging.files[0].warnings == [
+        f"{account.label} was added to the trade ledger as a taxable account. If it is registered, "
+        "change its type so it stays out of the tax pool."
+    ]
+
+
+def test_one_acb_pool_for_a_security_from_wealthsimple_and_the_trade_csv(db: Session) -> None:
+    from backend.services.ledger.csv_import import TradeCsvImporter
+
+    # QCN.TO bought in a Wealthsimple non-registered account and, per the CSV, at another broker.
+    WealthsimpleImporter(db).ingest(
+        [("Emerging -monthly-statement-transactions-TESTEMG004CAD-2025-12-01.csv", TFSA_CSV)]
+    )
+    TradeCsvImporter(db).commit(
+        "date,account,broker,account_type,type,ticker,quantity,price,currency\n"
+        "2025-12-15,NR-X,broker-x,non_registered,BUY,QCN.TO,1,200,CAD\n"
+    )
+    db.commit()
+
+    result = compute_ledger(db)
+    assert [(p.asset, p.quantity) for p in result.pools if p.asset.startswith("QCN")] == [("QCN.TO", D("1.2994"))]
+    assert [lot.asset.symbol for lot in db.query(Lot)] == ["QCN.TO"]
+    account = db.execute(select(InvestmentAccount).where(InvestmentAccount.broker == "wealthsimple")).scalar_one()
+    assert account.label == "Wealthsimple Emerging"
+
+
+def test_a_label_taken_by_another_account_gets_the_account_suffix(db: Session) -> None:
+    db.add(InvestmentAccount(label="Wealthsimple TFSA", broker="elsewhere", account_type="tfsa"))
+    db.commit()
+    WealthsimpleImporter(db).ingest([_synthetic_tfsa()])
+    labels = sorted(a.label for a in db.query(InvestmentAccount))
+    assert labels == ["Wealthsimple TFSA", "Wealthsimple TFSA SA01"]

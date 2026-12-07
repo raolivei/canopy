@@ -317,6 +317,8 @@ class QuestradeSyncResponse(BaseModel):
     positions_synced: int
     created_lots: int = 0
     updated_lots: int = 0
+    ledger_events_added: int = 0
+    ledger_warnings: list[str] = []
 
 
 @router.get("/questrade/status")
@@ -446,12 +448,20 @@ async def sync_questrade(request: QuestradeConnectRequest, db: DbSession):
     created_lots = 0
     updated_lots = 0
 
+    from backend.services.ledger.writer import LedgerWriter
+    from backend.services.questrade_integration import LEDGER_SOURCE, record_opening_positions
+
+    ledger = LedgerWriter(db, LEDGER_SOURCE)
+    ledger_warnings: list[str] = []
+
     token = _resolve_questrade_refresh_token(request)
     with QuestradeIntegrationService(token) as qt:
         accounts = qt.get_accounts()
 
         for acc in accounts:
             positions = qt.get_positions(acc.number)
+            currencies = qt.get_symbol_currencies([p.symbol_id for p in positions])
+            ledger_warnings += record_opening_positions(ledger, acc, positions, currencies, on=date.today())
             for pos in positions:
                 symbol = (pos.symbol or "").strip().upper()
                 if not symbol:
@@ -508,6 +518,8 @@ async def sync_questrade(request: QuestradeConnectRequest, db: DbSession):
         positions_synced=created_lots + updated_lots,
         created_lots=created_lots,
         updated_lots=updated_lots,
+        ledger_events_added=ledger.stats.added,
+        ledger_warnings=ledger_warnings,
     )
 
 

@@ -27,11 +27,13 @@ from backend.db.models.asset import Asset, AssetType
 from backend.db.models.trade_ledger import ACCOUNT_TYPES, EVENT_TYPES, InvestmentAccount, TradeEvent
 from backend.services import fx
 from backend.services.ledger.loader import FX_LOOKBACK_DAYS, CadRates
+from backend.services.ledger.symbols import canonical_symbol, lacks_market_suffix
 from backend.services.portfolio_calculator import BALANCE_BASED_ASSET_TYPES
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 SOURCE = "csv"
+MANUAL_SOURCE = "manual"
 ASSET_SYNC_SOURCE = "trade_ledger"
 
 COLUMNS = (
@@ -365,9 +367,17 @@ def _chunks(values: list, size: int = _QUERY_CHUNK):
 class TradeCsvImporter:
     """Preview or commit one canonical trade CSV."""
 
-    def __init__(self, db: Session, *, http_get=None) -> None:
+    def __init__(self, db: Session, *, http_get=None, source: str = SOURCE) -> None:
+        """``source`` is ``csv`` for files, or ``manual`` for events entered one at a time.
+
+        A manual event always gets a new reference, so entering the same trade
+        twice records it twice, as asked.
+        """
+        if source not in (SOURCE, MANUAL_SOURCE):
+            raise ValueError(f"unknown ledger import source {source!r}")
         self.db = db
         self.http_get = http_get
+        self.source = source
         self._new_accounts: dict[str, tuple[str, str]] = {}
         self._new_assets: dict[str, tuple[str, str | None]] = {}
 
@@ -495,6 +505,19 @@ class TradeCsvImporter:
         self._new_assets = {
             symbol: (currency_of.get(symbol, first_currency[symbol]), asset_type_of[symbol]) for symbol in asset_type_of
         }
+        warned: set[str] = set()
+        for r in rows:
+            symbol = r.row.ticker
+            if symbol not in self._new_assets or symbol in warned:
+                continue
+            currency, asset_type = self._new_assets[symbol]
+            if lacks_market_suffix(symbol, currency=currency, crypto=asset_type == "crypto"):
+                warned.add(symbol)
+                r.warnings.append(
+                    f"{symbol} is a new CAD security with no market suffix. Wealthsimple and Questrade record "
+                    f"Canadian listings as {canonical_symbol(symbol, currency=currency)}; use that, so all your "
+                    "accounts share one ACB pool. For crypto, set asset_type to crypto."
+                )
         report.assets_to_create = sorted(self._new_assets)
 
     # -- dedup -----------------------------------------------------------------------------
@@ -506,7 +529,9 @@ class TradeCsvImporter:
             row = r.row
             if row is None:
                 continue
-            if row.ref:
+            if self.source == MANUAL_SOURCE:
+                r.source_ref = f"manual:{uuid.uuid4()}"
+            elif row.ref:
                 key = hashlib.sha256(f"{row.account or ''}\x1f{row.ref}".encode()).hexdigest()[:40]
                 r.source_ref = f"ref:{key}"
                 if r.source_ref in seen_refs:
@@ -524,7 +549,9 @@ class TradeCsvImporter:
         for chunk in _chunks(refs):
             stored.update(
                 self.db.execute(
-                    select(TradeEvent.source_ref).where(TradeEvent.source == SOURCE, TradeEvent.source_ref.in_(chunk))
+                    select(TradeEvent.source_ref).where(
+                        TradeEvent.source == self.source, TradeEvent.source_ref.in_(chunk)
+                    )
                 ).scalars()
             )
         for r in report.rows:
@@ -552,7 +579,7 @@ class TradeCsvImporter:
                 .where(TradeEvent.transfer_id.in_(chunk))
             ).all()
             for transfer_id, symbol, type_, source, source_ref in rows:
-                if source == SOURCE and source_ref in file_refs:
+                if source == self.source and source_ref in file_refs:
                     continue  # the same row, already imported
                 stored[(transfer_id, symbol, type_)] += 1
 
@@ -678,7 +705,7 @@ class TradeCsvImporter:
                     fees=row.fees,
                     fx_rate_to_cad=row.fx_rate,
                     transfer_id=row.transfer_id,
-                    source=SOURCE,
+                    source=self.source,
                     source_ref=r.source_ref,
                     import_batch_id=batch_id,
                     notes=row.notes,

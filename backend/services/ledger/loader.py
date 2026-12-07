@@ -55,16 +55,27 @@ class CadRates:
             return None
         return rates[i], dates[i]
 
+    def latest_on(self, currency: str, on: date) -> tuple[Decimal, date] | None:
+        """The most recent rate on or before ``on``, however old, with its date (for valuations)."""
+        if currency == "CAD":
+            return Decimal(1), on
+        dates, rates = self._load(currency)
+        i = bisect_right(dates, on) - 1
+        return (rates[i], dates[i]) if i >= 0 else None
 
-def load_events(db: Session, *, rates: CadRates | None = None) -> list[LedgerEvent]:
-    """Every ledger event as engine input, with CAD rates filled in where the cache has them."""
+
+def load_events(db: Session, *, rates: CadRates | None = None, through: date | None = None) -> list[LedgerEvent]:
+    """Every ledger event (up to ``through``, inclusive) as engine input, with CAD rates filled in."""
     rates = rates or CadRates(db)
-    rows = db.execute(
+    stmt = (
         select(TradeEvent, InvestmentAccount.label, InvestmentAccount.account_type, Asset.symbol)
         .outerjoin(InvestmentAccount, InvestmentAccount.id == TradeEvent.account_id)
         .outerjoin(Asset, Asset.id == TradeEvent.asset_id)
         .order_by(TradeEvent.date, TradeEvent.id)
-    ).all()
+    )
+    if through is not None:
+        stmt = stmt.where(TradeEvent.date <= through)
+    rows = db.execute(stmt).all()
     events = []
     for event, label, account_type, symbol in rows:
         rate = event.fx_rate_to_cad
@@ -91,6 +102,6 @@ def load_events(db: Session, *, rates: CadRates | None = None) -> list[LedgerEve
     return events
 
 
-def compute_ledger(db: Session) -> LedgerResult:
-    """Positions, both cost views, realized gains and flags for the whole ledger."""
-    return compute(load_events(db))
+def compute_ledger(db: Session, *, through: date | None = None, rates: CadRates | None = None) -> LedgerResult:
+    """Positions, both cost views, realized gains and flags for the ledger (up to ``through``)."""
+    return compute(load_events(db, rates=rates, through=through))
