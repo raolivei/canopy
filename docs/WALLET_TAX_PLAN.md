@@ -274,3 +274,26 @@ lint is blocked by the existing missing `workspace-config/python/ruff.toml` exte
 an isolated full lint also reports pre-existing findings in the touched service/schema.
 No production deployment, GitHub issue mutation or numerical parity certification
 was performed.
+
+## Release 0.11.0 mapping
+
+Epic #156 shipped as one release, `v0.11.0`, built once from its tag.
+
+| Area | PRs | Issues |
+|---|---|---|
+| Release on tag; Flux follows exact `vX.Y.Z` tags | #157, raolivei/pi-fleet#357 | #48 (partly) |
+| Design foundation: tokens, navigation, `<Money>`, `ConfirmModal` | #158 | closes #53; part of #50 |
+| Accounts and cards: limits, APR, due dates, balance dates, account pages | #159 | part of #120 |
+| Trade ledger: CSV, engine, per-account average cost and CRA ACB pool | #160 | #155 |
+| Ledger writers: Wealthsimple, Questrade, manual; positions, realized, income | #161 | #155, #142 |
+| CoinStats holdings (read-only key from Vault) | #163 | #162 |
+| Net worth over time, daily closes, daily job | #164, raolivei/pi-fleet#361 | #142, #138 |
+| Investments workspace | #165 | closes #155; part of #142, #58 |
+| Overview | #166 | part of #138 |
+
+Deferred from the plan:
+- performance net of contributions (#142);
+- a price chart per holding;
+- a configurable dashboard and the weekly recap (#138).
+
+Every other open issue has a 0.11 triage comment saying whether it is covered, partly covered or deferred.

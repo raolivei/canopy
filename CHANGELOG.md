@@ -8,6 +8,30 @@ Pre-release **0.x**; **1.0.0** when feature-complete.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-09
+
+One view of every account, card and investment (#156): a broker-independent trade ledger with average cost per account and the CRA ACB pool, CoinStats crypto, net worth over time from daily closes, and redesigned Accounts, Investments and Overview pages. Built once, from the `v0.11.0` tag.
+
+### Added
+- Trade ledger: investment accounts and trade events in any currency, a canonical trade CSV (`docs/TRADE_LEDGER.md`, `examples/trades.csv`) imported by preview then commit with no duplicates on re-import, and an average-cost engine with a per-account view and a CRA ACB view pooled across non-registered accounts, flagging what it can't decide. Bank of Canada rates for any currency against CAD. `/v1/ledger` import, accounts and events; migration `20261206_0018` - #155
+- Ledger writers and positions: Wealthsimple statements write the trade ledger (fees, real currency, account-scoped sells, in-kind transfers; re-importing backfills), Questrade sync records opening positions, and events can be added and corrected by hand. `GET /v1/portfolio/positions` (per-account and tax views, any date), `/realized` and `/income` read the ledger; `/v1/portfolio/lots` is deprecated. Prices are quoted in each asset's currency - #155, #142
+- CoinStats crypto holdings: read-only sync (`COINSTATS_API_KEY` from Vault) writes each portfolio's holdings the ledger lacks as opening positions at CoinStats' average buy price, with exclusions for portfolios imported elsewhere and a spike command that prints response shapes only. Recorded as a scope exception in `WALLET_TAX_PLAN.md` - #156
+- Net worth over time: `GET /v1/networth/timeline` values ledger holdings at daily closes (stored in each day's units, so splits stay right) and Bank of Canada rates, adds account balances carried forward with staleness, subtracts debts, and lists unpriced holdings and unconverted currencies instead of guessing. Insights changes and history read it. A daily job (`python -m backend.jobs.daily`) refreshes rates, prices, backfilled closes and CoinStats; `price_history` gains currency and source (migration `20261207_0019`) - #142, #138
+- Accounts: cash, credit cards and loans grouped by type or institution. Each account shows the date its balance was true, with a Stale badge after 45 days. Cards show limit, utilization, due date and minimum payment, and the headline card utilization follows the currency view. Each account has its own page (`/accounts/{asset|liability}/{id}`) with balance history, payment details and its latest transactions, served by `GET /v1/accounts/{kind}/{id}`. The calculation contract gains an Accounts section - #120, #156
+- Investments workspace (`/investments`, replacing the lots-based Portfolio page; `/portfolio` redirects): market value, cost, unrealized gain and month-end history; holdings with units, average cost, price, value, gain and weight in a per-account or CRA ACB view, grouped by account, class or currency; allocation; realized gains and dividends by year; a needs-attention list that fixes missing costs in place; trade CSV preview and commit, manual events; a page per security with its accounts, ACB pool and events - #142, #58, #156
+- Overview on the canonical net-worth timeline: net worth with its change since last month and in a year, why a point is incomplete, month-end history of investments, cash and debt; investments, cash, owed and card utilization linking to their pages; upcoming card payments; the ledger's value and largest holdings; recent transactions; a freshness strip. Replaces the snapshot-review dashboard - #138, #156
+
+### Changed
+- Releases are cut by tag: merging to `main` no longer builds images; a `vX.Y.Z` tag matching `VERSION` builds both images once, and pull-request builds no longer push - #156
+- Frontend design foundation: light/dark colour tokens shared by pages and charts; theme choice (light, dark or system) kept across reloads without a flash; self-hosted Inter; one API client and one money format (`<Money>`: privacy-masked, tabular figures, "—" instead of $0.00 for missing values); grouped navigation shared by the sidebar, a mobile "More" sheet and the command palette; shared `MetricCard` and `PageHero`; buttons, inputs, selects, tables, tabs, badges and toasts use the tokens; Tailwind's standard breakpoints are back (`sm` was 375px, so phones got desktop layouts); dialogs move focus in, keep Tab inside and return focus on close, and deleting a transaction shows what will be removed - #156, #50, #53
+
+### Fixed
+- Assistant chat requested `undefined/v1/...` and the Integrations page was disabled when `NEXT_PUBLIC_API_URL` was unset, which is how production runs: both use same-origin API URLs; Hide amounts now also masks tables, chart axes and tooltips and uses the symbol the amount would show; masked changes on Cash Flow and Transactions are no longer coloured; there is one Hide amounts control (sidebar, mobile More sheet, command palette) instead of a second copy in page headers; amounts that round to zero no longer show as "-$0.00"; the assistant button no longer covers the mobile tab bar; every Wallet page is reachable on mobile; removed the dead "Bank CSV" import option - #156
+
+## Before 0.11.0
+
+Released by `v0.10.20`. These versions were not recorded here one by one.
+
 ### Added
 - Exchange page (`/exchange`, Wallet): log currency conversions between your own balances in any ISO currency (e.g. CAD→BRL, CAD→USD) with provider, fee, quoted rate and optional linked accounts; per-pair totals, weighted average rate, fees and spread vs the Bank of Canada rate for CAD↔USD. Standalone ledger: no transactions are written, so Cash Flow and Budgets are unchanged. `/v1/exchange` CRUD + `/summary`, migration `20261123_0017` - #150, #149
 - Budgets page (`/budgets`): create/edit/delete budgets with per-category limits, month picker, budget-vs-actual chart, category table with on-track/close/over badges and drill-down to transactions; unconverted spend is listed, not guessed; quarterly periods flagged as pending #116 - #64, #65
