@@ -71,7 +71,7 @@ export default function HoldingPage() {
       />
 
       {positions.isLoading && (
-        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mb-6 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <SkeletonMetricCard key={i} />
           ))}
@@ -91,7 +91,7 @@ export default function HoldingPage() {
 
       {rows.length > 0 && (
         <>
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 lg:grid-cols-4">
             <MetricCard label="Units" value={<Quantity value={units} />} hint={`${rows.length} account${rows.length === 1 ? "" : "s"}`} />
             <MetricCard
               label="Price"

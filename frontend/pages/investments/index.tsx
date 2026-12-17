@@ -177,13 +177,14 @@ export default function InvestmentsPage() {
       />
 
       {positions.isLoading && (
-        <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mb-8 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <SkeletonMetricCard key={i} />
           ))}
         </div>
       )}
       {positions.error && <ErrorNote error={positions.error} />}
+      {timeline.error && <ErrorNote error={timeline.error} />}
       {refreshPrices.isError && <ErrorNote error={refreshPrices.error} />}
 
       {data && !hasHoldings && (
@@ -211,7 +212,7 @@ export default function InvestmentsPage() {
         <>
           <PageHero
             label="Market value"
-            value={<Money value={data.totals.market_value_cad} />}
+            value={<Money value={data.positions.some((p) => p.market_value_cad != null) ? data.totals.market_value_cad : null} />}
             delta={
               data.totals.unrealized_gain_cad != null && (
                 <span className="inline-flex items-center gap-1.5">
@@ -236,17 +237,17 @@ export default function InvestmentsPage() {
                 <figcaption className="sr-only">Investments at each month end, in CAD</figcaption>
                 <ValueHistoryChart points={points} />
               </figure>
-            ) : timeline.isLoading ? null : (
+            ) : timeline.isLoading || timeline.error ? null : (
               <p className="text-sm text-ink-muted">
                 History appears once the daily job has stored closing prices (one point per month end).
               </p>
             )}
           </PageHero>
 
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-6 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 lg:grid-cols-4">
             <MetricCard
               label="Cost"
-              value={<Money value={data.totals.cost_cad} />}
+              value={<Money value={data.positions.some((p) => p.cost_cad != null) ? data.totals.cost_cad : null} />}
               hint={data.totals.complete ? "Fees included, in CAD" : "Known costs only"}
               icon={Scale}
             />
@@ -282,7 +283,7 @@ export default function InvestmentsPage() {
             tabs={TABS}
             activeTab={tab}
             onTabChange={(v) => setTab(v as Tab)}
-            className="mb-4"
+            className="mb-4 overflow-x-auto whitespace-nowrap"
           />
 
           {(tab === "holdings" || tab === "realized") && (

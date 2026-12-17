@@ -342,6 +342,15 @@ describe("Investments page", () => {
     await waitFor(() => expect(calls.some((c) => c.init?.method === "DELETE" && c.url.endsWith("/v1/ledger/events/7"))).toBe(true));
   });
 
+  it("hides ledger messages that can contain amounts and units in privacy mode", async () => {
+    localStorage.setItem("canopy.privacyMode", "true");
+    mockApi();
+    renderWithClient(<InvestmentsPage />);
+    await screen.findByText(/Needs attention/);
+    expect(screen.queryByText(/transferred in without a cost/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save cost" })).toBeNull();
+  });
+
   it("explains how to start when the ledger is empty", async () => {
     mockApi({ positions: { ...accountView, positions: [], flags: [] } });
     renderWithClient(<InvestmentsPage />);

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { usePrivacyMode } from "@/hooks/usePrivacyMode";
 import { Button } from "@/components/ui/Button";
 import { api, describeApiError } from "@/lib/api";
 import { flagLabel, isMissingCost, type LedgerFlag } from "@/utils/investments";
@@ -49,6 +50,7 @@ function CostFix({ eventId }: { eventId: number }) {
  * transfers, missing rates. Each flag's message comes from the engine.
  */
 export function NeedsAttention({ flags }: { flags: LedgerFlag[] }) {
+  const { privacyMode, hydrated } = usePrivacyMode();
   if (flags.length === 0) return null;
   return (
     <section aria-labelledby="needs-attention" className="rounded-lg border border-caution/40 bg-caution/5 p-4">
@@ -66,8 +68,8 @@ export function NeedsAttention({ flags }: { flags: LedgerFlag[] }) {
                 {flag.ticker && <span className="text-ink-muted"> · {flag.ticker}</span>}
                 {flag.account && <span className="text-ink-muted"> · {flag.account}</span>}
               </p>
-              <p className="text-sm text-ink-muted">{flag.message}</p>
-              {isMissingCost(flag) && eventId !== undefined && <CostFix eventId={eventId} />}
+              {hydrated && !privacyMode && <p className="text-sm text-ink-muted">{flag.message}</p>}
+              {hydrated && !privacyMode && isMissingCost(flag) && eventId !== undefined && <CostFix eventId={eventId} />}
             </li>
           );
         })}
