@@ -1,6 +1,6 @@
 # Canopy Development Guide
 
-Self-hosted Canadian investment tracker (CAD only). Runs on **eldertree** k3s cluster. The app ingests Wealthsimple monthly statements and optional CAD portfolio snapshots; all dashboard numbers are CAD.
+Self-hosted Canadian investment tracker. Reporting is in CAD (and USD views); ledger rows keep their own currency. Runs on **eldertree** k3s cluster. The app ingests Wealthsimple monthly statements and optional CAD portfolio snapshots; all dashboard numbers are CAD.
 
 ## Workspace
 
@@ -94,9 +94,10 @@ canopy/
 
 - **Self-hosted only**: No cloud dependencies
 - **Privacy-first**: All data stored locally
-- **CAD only**: Canadian investments focus — no multi-currency FX plumbing
-  - Exception: the Exchange ledger (`/exchange`) stores any ISO currency per record; reporting stays CAD/USD (see `docs/CALCULATION_CONTRACT.md`)
-  - Exception: the trade ledger (`/v1/ledger`, `docs/TRADE_LEDGER.md`) stores any ISO currency per event, with a CAD rate per event; average cost is reported in the security's currency and in CAD
+- **CAD/USD reporting, any-currency records**: totals are reported in CAD (and USD views), converted at Bank of Canada rates with no fallback rate (`docs/CALCULATION_CONTRACT.md`). Two kinds of record keep their own ISO currency:
+  - the Exchange ledger (`/exchange`), one row per conversion;
+  - the trade ledger (`/v1/ledger`, `docs/TRADE_LEDGER.md`), one row per investment event, with average cost in the security's currency and in CAD.
+- **No bank connectivity**: imports are files and manual entry. Read-only exceptions: Questrade positions, Wise balances, and CoinStats crypto holdings (`COINSTATS_API_KEY`, from Vault; never logged or committed)
 - **Wealthsimple-first**: Importer auto-creates accounts (cash → Accounts page, investments → Holdings, debt → Accounts page)
 - **Raspberry Pi optimized**: Low-power hardware
 

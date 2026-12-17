@@ -9,6 +9,8 @@ Pre-release **0.x**; **1.0.0** when feature-complete.
 ## [Unreleased]
 
 ### Added
+- CoinStats crypto holdings: read-only sync (`COINSTATS_API_KEY` from Vault) writes each portfolio's holdings the ledger lacks as opening positions at CoinStats' average buy price, with exclusions for portfolios imported elsewhere and a spike command that prints response shapes only. Recorded as a scope exception in `WALLET_TAX_PLAN.md` - #156
+- CoinStats rejects malformed or truncated responses and ambiguous portfolio names, skips stock/coin symbol collisions, and omits credentials from client diagnostics.
 - Ledger writers and positions: Wealthsimple statements write the trade ledger (fees, real currency, account-scoped sells, in-kind transfers; re-importing backfills), Questrade sync records opening positions, and events can be added and corrected by hand. `GET /v1/portfolio/positions` (per-account and tax views, any date), `/realized` and `/income` read the ledger; `/v1/portfolio/lots` is deprecated. Prices are quoted in each asset's currency - #155, #142
 - Trade CSV uploads cap reads and reject malformed records before any trades are written.
 - Replaced account identifiers and employer references in statement examples and tests with synthetic values.

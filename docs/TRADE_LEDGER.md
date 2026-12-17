@@ -115,6 +115,29 @@ In a taxable account that opening row is an estimate for the tax view: its
 date is the sync day and a USD holding converts at that day's rate. The sync
 says so; replace it with the real trades for an exact ACB.
 
+### CoinStats (crypto)
+
+With `COINSTATS_API_KEY` set, `POST /v1/integrations/coinstats/sync` reads the
+holdings of every CoinStats portfolio (each connected exchange or wallet) and,
+like Questrade, writes each holding the ledger lacks as one opening
+`TRANSFER_IN` in a taxable account `CoinStats <portfolio>`:
+
+- at CoinStats' all-time average buy price, in USD, dated the sync day;
+- for a coin already recorded in CAD (bought at a Canadian broker), converted
+  at that day's Bank of Canada USDCAD rate, and the sync says so;
+- with no price, flagged as missing cost, when CoinStats has no average.
+
+Later syncs report quantity differences and never rewrite the ledger.
+CoinStats transactions are not imported yet: which transaction types are
+trades is checked first with the spike,
+`python -m backend.services.integrations.coinstats.spike`, which prints field
+names and types only.
+
+A portfolio that is also imported from statements (a broker's crypto account
+linked in CoinStats) would count twice: list its name in
+`COINSTATS_EXCLUDE_PORTFOLIOS`. A sync costs 5 credits plus 8 per page of
+coins (about 20 to 50 a day; the free tier has 20,000 a month).
+
 ### By hand
 
 - `POST /v1/ledger/events` takes one event with the same fields and rules as a

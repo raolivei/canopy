@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     # Optional integration tokens (can be set via env / Vault + ESO; UI can also send per request)
     wise_api_token: str | None = None  # WISE_API_TOKEN
     questrade_refresh_token: str | None = None  # QUESTRADE_REFRESH_TOKEN
+    coinstats_api_key: str | None = None  # COINSTATS_API_KEY: read-only CoinStats key, from Vault; never logged
+    coinstats_exclude_portfolios: str = ""  # COINSTATS_EXCLUDE_PORTFOLIOS: comma-separated names imported elsewhere
 
     # AI Assistant configuration
     assistant_provider: str = "ollama"  # "ollama" or "openclaw"
