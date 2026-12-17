@@ -19,6 +19,7 @@ from backend.api import (
     integrations,
     ledger,
     monarch_import,
+    networth,
     portfolio,
     portfolio_reviews,
     positions,
@@ -50,6 +51,7 @@ ROUTERS = [
     exchange.router,
     ledger.router,
     positions.router,
+    networth.router,
 ]
 
 

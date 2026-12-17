@@ -23,7 +23,7 @@ from decimal import Decimal
 
 from backend.db.models.asset import Asset
 from backend.db.models.price_history import PriceHistory
-from backend.db.models.trade_ledger import InvestmentAccount
+from backend.db.models.trade_ledger import InvestmentAccount, TradeEvent
 from backend.services.ledger.engine import Flag, LedgerResult
 from backend.services.ledger.loader import CadRates, compute_ledger
 from sqlalchemy import func, select
@@ -129,7 +129,7 @@ class Valuation:
 
 
 def quotes(db: Session, asset_ids: list[int], on: date, *, today: date | None = None) -> dict[int, Quote]:
-    """The price of each asset on ``on``: the cached price for today, else the last close on or before it."""
+    """The price of each asset on ``on``: use the latest quote, preferring the live price on the same day."""
     today = today or date.today()
     found: dict[int, Quote] = {}
     if not asset_ids:
@@ -140,11 +140,11 @@ def quotes(db: Session, asset_ids: list[int], on: date, *, today: date | None = 
                 when = asset.price_updated_at.date() if asset.price_updated_at else on
                 found[asset.id] = Quote(asset.current_price, when, "current")
     end = datetime.combine(on + timedelta(days=1), time.min, tzinfo=UTC)
-    missing = [i for i in asset_ids if i not in found]
-    if missing:
+    needs_history = [i for i in asset_ids if i not in found or found[i].as_of < on]
+    if needs_history:
         latest = (
             select(PriceHistory.asset_id, func.max(PriceHistory.fetched_at).label("at"))
-            .where(PriceHistory.asset_id.in_(missing), PriceHistory.fetched_at < end)
+            .where(PriceHistory.asset_id.in_(needs_history), PriceHistory.fetched_at < end)
             .group_by(PriceHistory.asset_id)
             .subquery()
         )
@@ -154,7 +154,18 @@ def quotes(db: Session, asset_ids: list[int], on: date, *, today: date | None = 
             )
         ).all()
         for asset_id, price, fetched_at in rows:
-            found[asset_id] = Quote(price, fetched_at.date(), "history")
+            if asset_id not in found or fetched_at.date() > found[asset_id].as_of:
+                found[asset_id] = Quote(price, fetched_at.date(), "history")
+    # Prices use the units traded on their quote date. Carrying an old quote
+    # across a split would apply it to a different number of units.
+    splits = db.execute(
+        select(TradeEvent.asset_id, func.max(TradeEvent.date))
+        .where(TradeEvent.asset_id.in_(asset_ids), TradeEvent.type == "SPLIT", TradeEvent.date <= on)
+        .group_by(TradeEvent.asset_id)
+    )
+    for asset_id, split_date in splits:
+        if asset_id in found and found[asset_id].as_of < split_date:
+            del found[asset_id]
     return found
 
 

@@ -717,9 +717,13 @@ class _Engine:
 
     # -- run -------------------------------------------------------------------------
 
-    def run(self) -> LedgerResult:
+    def replay(self) -> dict[str, list[tuple[date, Decimal]]]:
         for _, apply in self._plan():
             apply()
+        return dict(self._held_after)
+
+    def run(self) -> LedgerResult:
+        self.replay()
         self._check_superficial_losses()
         positions = tuple(
             Position(
@@ -749,6 +753,13 @@ class _Engine:
         )
 
 
+def quantity_history(events: Iterable[LedgerEvent]) -> dict[str, list[tuple[date, Decimal]]]:
+    """End-of-day quantities from the same replay as positions, without running tax checks."""
+    with localcontext() as ctx:
+        ctx.prec = 34
+        return _Engine(list(events)).replay()
+
+
 def compute(events: Iterable[LedgerEvent]) -> LedgerResult:
     """Derive positions, average cost, the CAD ACB pools, realized gains and flags from ledger events."""
     with localcontext() as ctx:
@@ -769,4 +780,5 @@ __all__ = [
     "Position",
     "TaxRealization",
     "compute",
+    "quantity_history",
 ]
