@@ -39,7 +39,11 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
-          VERSION="$(tr -d '[:space:]' < VERSION)"
+          VERSION="$(cat VERSION)"
+          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error title=Invalid VERSION::Expected a release version in X.Y.Z form."
+            exit 1
+          fi
           if [ "${GITHUB_REF_TYPE}" != "tag" ] || [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
             echo "::error title=Not a release tag::Images publish only from tag v${VERSION} (got ${GITHUB_REF_TYPE} '${GITHUB_REF_NAME}'). Bump VERSION in a release PR, merge it, then push the tag."
             exit 1
