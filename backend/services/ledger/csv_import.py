@@ -390,7 +390,11 @@ class TradeCsvImporter:
 
     def _run(self, text: str, filename: str | None, *, commit: bool) -> ImportReport:
         report = ImportReport(filename=filename)
-        raw_rows = self._read(text, report)
+        try:
+            raw_rows = self._read(text, report)
+        except csv.Error:
+            report.file_errors.append("Cannot read this CSV. Check the quoting and field lengths.")
+            return report
         report.rows = [parse_row(raw, line) for line, raw in raw_rows]
         if not report.file_errors:
             self._check_accounts(report)
@@ -407,7 +411,7 @@ class TradeCsvImporter:
     # -- reading -----------------------------------------------------------------
 
     def _read(self, text: str, report: ImportReport) -> list[tuple[int, dict]]:
-        reader = csv.DictReader(io.StringIO(text))
+        reader = csv.DictReader(io.StringIO(text), strict=True)
         if not reader.fieldnames:
             report.file_errors.append("The file is empty.")
             return []
@@ -424,6 +428,9 @@ class TradeCsvImporter:
         reader.fieldnames = headers
         rows: list[tuple[int, dict]] = []
         for raw in reader:
+            if None in raw:
+                report.file_errors.append(f"Line {reader.line_num} has more fields than the header.")
+                return []
             if not any(isinstance(v, str) and v.strip() for k, v in raw.items() if k is not None):
                 continue  # blank line
             rows.append((reader.line_num, raw))

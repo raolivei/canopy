@@ -78,10 +78,10 @@ def test_parse_share_transfer_out() -> None:
 
 
 def test_parse_direct_deposit() -> None:
-    desc = "Direct deposit from MOMENTIVE CANAD"
+    desc = "Direct deposit from Example Employer"
     info = parse_direct_deposit(desc)
     assert info is not None
-    assert info.employer == "MOMENTIVE CANAD"
+    assert info.employer == "Example Employer"
 
 
 def test_parse_buy_rejects_unrelated_text() -> None:

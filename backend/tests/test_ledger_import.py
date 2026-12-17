@@ -550,3 +550,17 @@ def test_a_cad_ticker_without_a_market_suffix_is_flagged_once(db) -> None:
         [],
         [],
     ]
+
+
+def test_malformed_trade_files_never_commit_partial_rows(client, db, monkeypatch):
+    from backend.api import ledger
+
+    header = "date,type,account,ticker,quantity,price,currency,broker,account_type\n"
+    valid = "2025-01-02,BUY,A,XYZ.TO,3,10,CAD,Example,tfsa\n"
+    for bad in ['"broken', valid.strip() + ",extra", "x" * 200000]:
+        files = _upload(header + valid + bad)
+        response = client.post("/v1/ledger/import/commit", files=files)
+        assert response.status_code == 422 and response.json()["detail"]["file_errors"]
+    assert db.query(TradeEvent).count() == 0
+    monkeypatch.setattr(ledger, "MAX_BYTES", 10)
+    assert client.post("/v1/ledger/import/preview", files=_upload(header)).status_code == 400

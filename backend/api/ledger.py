@@ -53,7 +53,7 @@ MAX_BYTES = 5 * 1024 * 1024
 
 
 async def _read_upload(upload: UploadFile) -> str:
-    content = await upload.read()
+    content = await upload.read(MAX_BYTES + 1)
     if len(content) > MAX_BYTES:
         raise HTTPException(status_code=400, detail=f"{upload.filename} is larger than {MAX_BYTES} bytes")
     try:
