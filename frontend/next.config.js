@@ -1,6 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // The Investments workspace replaced the lots-based Portfolio page. Only the
+  // page itself moves: /portfolio/*-import pages stay where they are.
+  async redirects() {
+    return [{ source: '/portfolio', destination: '/investments', permanent: false }];
+  },
   async headers() {
     return [
       // Long cache for hashed static assets (new deploy = new filenames)
