@@ -61,6 +61,12 @@ describe("changeSince", () => {
     expect(changeSince(points, 3)).toBeNull();
   });
 
+  it("does not compare a partial valuation with a complete one", () => {
+    const partial = point("2026-11-30", 700, { complete: false, unpriced: ["XYZ"] });
+    expect(changeSince([points[1], partial], 1)).toBeNull();
+    expect(changeSince([partial, points[2]], 1)).toBeNull();
+  });
+
   it("has no percent from a net worth at or below zero", () => {
     expect(changeSince([point("2026-10-31", -50), point("2026-11-30", 50)], 1)?.pct).toBeNull();
   });

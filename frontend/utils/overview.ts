@@ -19,6 +19,7 @@ export function changeSince(points: TimelinePoint[], back: number): Change | nul
   if (points.length <= back) return null;
   const last = points[points.length - 1];
   const earlier = points[points.length - 1 - back];
+  if (!last.complete || !earlier.complete) return null;
   const amount = last.net_worth - earlier.net_worth;
   return { amount, pct: earlier.net_worth > 0 ? (amount / earlier.net_worth) * 100 : null, from: earlier.date };
 }

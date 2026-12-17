@@ -133,11 +133,11 @@ function renderOverview(points = timeline) {
 beforeEach(() => localStorage.clear());
 
 describe("Overview", () => {
-  it("shows net worth from the timeline, its change and why it's incomplete", async () => {
+  it("explains an incomplete valuation without presenting a spurious gain", async () => {
     renderOverview();
     expect(await screen.findByText("$11,000.00")).toBeInTheDocument();
-    expect(screen.getByText("+$1,000.00")).toBeInTheDocument();
-    expect(screen.getByText("+10.00%")).toBeInTheDocument();
+    expect(screen.queryByText("+$1,000.00")).toBeNull();
+    expect(screen.queryByText("+10.00%")).toBeNull();
     expect(screen.getByText(/Incomplete: no CAD rate for BRL/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Investments.*\$9,000\.00/ })).toHaveAttribute("href", "/investments");
   });
