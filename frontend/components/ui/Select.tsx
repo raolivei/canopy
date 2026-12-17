@@ -79,7 +79,7 @@ const Select = forwardRef<HTMLDivElement, SelectProps>(
     return (
       <div ref={ref} className={cn("w-full", className)}>
         {label && (
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+          <label className="block text-sm font-medium text-ink mb-1.5">
             {label}
           </label>
         )}
@@ -90,8 +90,8 @@ const Select = forwardRef<HTMLDivElement, SelectProps>(
             disabled={disabled}
             className={cn(
               "w-full flex items-center justify-between gap-2 px-3 py-2 text-sm",
-              "bg-white dark:bg-slate-900",
-              "border border-slate-300 dark:border-slate-700 rounded-md",
+              "bg-surface",
+              "border border-line-strong rounded-md",
               "text-left transition-colors duration-150",
               "focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500",
               "disabled:opacity-50 disabled:cursor-not-allowed",
@@ -102,7 +102,7 @@ const Select = forwardRef<HTMLDivElement, SelectProps>(
             <span
               className={cn(
                 "flex items-center gap-2 truncate",
-                !selectedOption && "text-slate-400 dark:text-slate-500"
+                !selectedOption && "text-ink-subtle"
               )}
             >
               {selectedOption?.icon}
@@ -110,14 +110,14 @@ const Select = forwardRef<HTMLDivElement, SelectProps>(
             </span>
             <ChevronDown
               className={cn(
-                "w-4 h-4 text-slate-400 transition-transform duration-150",
+                "w-4 h-4 text-ink-subtle transition-transform duration-150",
                 isOpen && "rotate-180"
               )}
             />
           </button>
 
           {isOpen && (
-            <div className="absolute z-50 w-full mt-1 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md shadow-lg animate-fade-in">
+            <div className="absolute z-50 w-full mt-1 py-1 bg-surface border border-line rounded-md shadow-lg animate-fade-in">
               {searchable && (
                 <div className="px-2 pb-2">
                   <input
@@ -126,13 +126,13 @@ const Select = forwardRef<HTMLDivElement, SelectProps>(
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search..."
-                    className="w-full px-2 py-1.5 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded focus:outline-none focus:ring-1 focus:ring-primary-500"
+                    className="w-full px-2 py-1.5 text-sm bg-muted border border-line rounded focus:outline-none focus:ring-1 focus:ring-primary-500"
                   />
                 </div>
               )}
               <div className="max-h-60 overflow-auto">
                 {filteredOptions.length === 0 ? (
-                  <div className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">
+                  <div className="px-3 py-2 text-sm text-ink-muted">
                     No options found
                   </div>
                 ) : (
@@ -144,7 +144,7 @@ const Select = forwardRef<HTMLDivElement, SelectProps>(
                       disabled={option.disabled}
                       className={cn(
                         "w-full flex items-center justify-between gap-2 px-3 py-2 text-sm text-left",
-                        "hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors",
+                        "hover:bg-muted transition-colors",
                         option.disabled && "opacity-50 cursor-not-allowed",
                         option.value === value && "bg-primary-50 dark:bg-primary-950/50"
                       )}
@@ -235,7 +235,7 @@ const MultiSelect = forwardRef<HTMLDivElement, MultiSelectProps>(
     return (
       <div ref={ref} className={cn("w-full", className)}>
         {label && (
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+          <label className="block text-sm font-medium text-ink mb-1.5">
             {label}
           </label>
         )}
@@ -246,8 +246,8 @@ const MultiSelect = forwardRef<HTMLDivElement, MultiSelectProps>(
             disabled={disabled}
             className={cn(
               "w-full flex items-center justify-between gap-2 px-3 py-2 text-sm min-h-[38px]",
-              "bg-white dark:bg-slate-900",
-              "border border-slate-300 dark:border-slate-700 rounded-md",
+              "bg-surface",
+              "border border-line-strong rounded-md",
               "text-left transition-colors duration-150",
               "focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500",
               "disabled:opacity-50 disabled:cursor-not-allowed",
@@ -257,7 +257,7 @@ const MultiSelect = forwardRef<HTMLDivElement, MultiSelectProps>(
           >
             <div className="flex flex-wrap gap-1 flex-1">
               {selectedOptions.length === 0 ? (
-                <span className="text-slate-400 dark:text-slate-500">
+                <span className="text-ink-subtle">
                   {placeholder}
                 </span>
               ) : (
@@ -277,14 +277,14 @@ const MultiSelect = forwardRef<HTMLDivElement, MultiSelectProps>(
             </div>
             <ChevronDown
               className={cn(
-                "w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150",
+                "w-4 h-4 text-ink-subtle shrink-0 transition-transform duration-150",
                 isOpen && "rotate-180"
               )}
             />
           </button>
 
           {isOpen && (
-            <div className="absolute z-50 w-full mt-1 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md shadow-lg animate-fade-in max-h-60 overflow-auto">
+            <div className="absolute z-50 w-full mt-1 py-1 bg-surface border border-line rounded-md shadow-lg animate-fade-in max-h-60 overflow-auto">
               {options.map((option) => (
                 <button
                   key={option.value}
@@ -293,7 +293,7 @@ const MultiSelect = forwardRef<HTMLDivElement, MultiSelectProps>(
                   disabled={option.disabled}
                   className={cn(
                     "w-full flex items-center justify-between gap-2 px-3 py-2 text-sm text-left",
-                    "hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors",
+                    "hover:bg-muted transition-colors",
                     option.disabled && "opacity-50 cursor-not-allowed",
                     value.includes(option.value) && "bg-primary-50 dark:bg-primary-950/50"
                   )}

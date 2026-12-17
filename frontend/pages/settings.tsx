@@ -16,6 +16,7 @@ import {
   Globe,
   Moon,
   Sun,
+  Monitor,
   Plug,
   ChevronRight,
   Check,
@@ -26,9 +27,16 @@ import {
   Trash2,
 } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { useTheme, type ThemePreference } from "@/hooks/useTheme";
 import { motion } from "framer-motion";
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/$/, "");
+import { API_BASE as API_URL } from "@/lib/api";
+
+const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "System", icon: Monitor },
+];
 
 interface RowCounts {
   counts: Record<string, number>;
@@ -39,7 +47,7 @@ const RESET_CONFIRM_PHRASE = "RESET ALL DATA";
 
 export default function Settings() {
   const [displayCurrency, setDisplayCurrency] = useState("CAD");
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const { theme, setTheme } = useTheme();
   const [resetConfirmText, setResetConfirmText] = useState("");
   const [resetReport, setResetReport] = useState<{
     deleted: Record<string, number>;
@@ -101,22 +109,6 @@ export default function Settings() {
     },
   });
 
-  React.useEffect(() => {
-    setIsDarkMode(document.documentElement.classList.contains("dark"));
-  }, []);
-
-  const toggleDarkMode = () => {
-    const newValue = !isDarkMode;
-    setIsDarkMode(newValue);
-    if (newValue) {
-      document.documentElement.classList.add("dark");
-      localStorage.setItem("darkMode", "true");
-    } else {
-      document.documentElement.classList.remove("dark");
-      localStorage.setItem("darkMode", "false");
-    }
-  };
-
   const currencyOptions = [{ value: "CAD", label: "CAD - Canadian Dollar" }];
 
   return (
@@ -158,32 +150,30 @@ export default function Settings() {
                 />
               </div>
 
-              <div className="border-t border-slate-100 dark:border-slate-800 pt-6">
-                <div className="flex items-center justify-between">
+              <div className="border-t border-line pt-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="font-medium text-slate-900 dark:text-white">Dark Mode</p>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Toggle dark theme</p>
+                    <p className="font-medium text-ink">Theme</p>
+                    <p className="text-sm text-ink-muted">Light, dark, or follow this device</p>
                   </div>
-                  <button
-                    onClick={toggleDarkMode}
-                    className={cn(
-                      "relative w-14 h-8 rounded-full transition-colors",
-                      isDarkMode ? "bg-primary-600" : "bg-slate-200 dark:bg-slate-700"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "absolute top-1 left-1 w-6 h-6 rounded-full bg-white shadow-sm transition-transform flex items-center justify-center",
-                        isDarkMode && "translate-x-6"
-                      )}
-                    >
-                      {isDarkMode ? (
-                        <Moon className="w-3.5 h-3.5 text-primary-600" />
-                      ) : (
-                        <Sun className="w-3.5 h-3.5 text-amber-500" />
-                      )}
-                    </span>
-                  </button>
+                  <div role="radiogroup" aria-label="Theme" className="flex w-fit gap-0.5 rounded-lg bg-muted p-0.5">
+                    {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        role="radio"
+                        aria-checked={theme === value}
+                        onClick={() => setTheme(value)}
+                        className={cn(
+                          "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                          theme === value ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink"
+                        )}
+                      >
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </CardContent>

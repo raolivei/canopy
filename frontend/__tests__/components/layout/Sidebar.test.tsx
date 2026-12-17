@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import Sidebar from "@/components/layout/Sidebar";
 import MobileNav from "@/components/layout/MobileNav";
@@ -39,7 +39,7 @@ describe("Sidebar workspace switch", () => {
     expect(screen.getByRole("link", { name: /Budgets/ })).toHaveAttribute("href", "/budgets");
     expect(screen.getByRole("link", { name: /Cash Flow/ })).toHaveAttribute("href", "/cashflow");
     expect(screen.getByRole("link", { name: /Exchange/ })).toHaveAttribute("href", "/exchange");
-    expect(screen.getByRole("link", { name: /Holdings/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Investments/ })).toBeInTheDocument();
   });
 
   it("switches to Tax, navigates to /tax and swaps the navigation", async () => {
@@ -52,7 +52,7 @@ describe("Sidebar workspace switch", () => {
     expect(window.localStorage.getItem(WORKSPACE_STORAGE_KEY)).toBe("tax");
     expect(screen.getByRole("button", { name: "Tax" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("link", { name: /Tax overview/ })).toHaveAttribute("href", "/tax");
-    expect(screen.queryByRole("link", { name: /Holdings/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Investments/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Settings/ })).toBeInTheDocument();
   });
 
@@ -92,7 +92,7 @@ describe("Sidebar workspace switch", () => {
     pathname = "/";
     rerender(<Sidebar />);
     expect(screen.getByRole("button", { name: "Wallet" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("link", { name: /Holdings/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Investments/ })).toBeInTheDocument();
   });
 
   it("returns to Wallet on a Wallet page even when Tax was stored", async () => {
@@ -116,24 +116,48 @@ describe("Sidebar workspace switch", () => {
 });
 
 describe("MobileNav", () => {
-  it("renders the Wallet bar unchanged by default and the Tax bar when selected", async () => {
+  it("shows four shortcuts and a More button, per workspace", async () => {
     const { unmount } = render(<MobileNav />);
-    await waitFor(() => screen.getByRole("navigation", { name: "Wallet navigation" }));
+    await waitFor(() => screen.getByRole("navigation", { name: "Wallet shortcuts" }));
     expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual([
-      "Home",
-      "Import",
-      "Holdings",
-      "Txns",
+      "Overview",
       "Accounts",
-      "More",
+      "Investments",
+      "Transactions",
     ]);
+    expect(screen.getByRole("button", { name: "More" })).toBeInTheDocument();
     unmount();
 
     window.localStorage.setItem(WORKSPACE_STORAGE_KEY, "tax");
     pathname = "/tax";
     render(<MobileNav />);
-    await waitFor(() => screen.getByRole("navigation", { name: "Tax navigation" }));
-    expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["Tax", "More"]);
+    await waitFor(() => screen.getByRole("navigation", { name: "Tax shortcuts" }));
+    expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["Tax"]);
     expect(screen.getByRole("link", { name: "Tax" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("opens a More sheet with every other page and closes on Escape", async () => {
+    render(<MobileNav />);
+    await waitFor(() => screen.getByRole("navigation", { name: "Wallet shortcuts" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const sheet = screen.getByRole("dialog", { name: "More" });
+    for (const name of ["Budgets", "Cash Flow", "Exchange", "Insights", "Annual Report", "Import", "Settings"]) {
+      expect(within(sheet).getByRole("link", { name })).toBeInTheDocument();
+    }
+    // Shortcuts already on the bar are not repeated in the sheet.
+    expect(within(sheet).queryByRole("link", { name: "Overview" })).not.toBeInTheDocument();
+    // The workspace switch is reachable on mobile.
+    expect(within(sheet).getByRole("group", { name: "Workspace" })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "More" })).not.toBeInTheDocument();
+  });
+
+  it("marks More as current on a page that lives in the sheet", async () => {
+    pathname = "/budgets";
+    render(<MobileNav />);
+    await waitFor(() => screen.getByRole("navigation", { name: "Wallet shortcuts" }));
+    expect(screen.getByRole("button", { name: "More" })).toHaveClass("text-brand");
   });
 });

@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/Tabs";
 import { SkeletonMetricCard, SkeletonChart } from "@/components/ui/Skeleton";
+import { MetricCard } from "@/components/ui/MetricCard";
+import { Delta, Money } from "@/components/ui/Money";
+import { PageHero } from "@/components/ui/PageHero";
 import {
   TrendingUp,
   TrendingDown,
@@ -14,9 +17,6 @@ import {
   Calendar,
   ChevronDown,
   ChevronUp,
-  Sparkles,
-  ArrowUpRight,
-  ArrowDownRight,
 } from "lucide-react";
 import {
   AreaChart,
@@ -42,9 +42,9 @@ import {
   getAxisProps,
   isDarkMode as checkDarkMode,
 } from "@/utils/chartTheme";
-import { formatCurrency } from "@/utils/currency";
+import { useMoney } from "@/hooks/useMoney";
+import { API_BASE as API_URL } from "@/lib/api";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 interface NetWorth {
   total_cad: number;
@@ -135,14 +135,11 @@ function formatYears(years: number | null): string {
   return `${years.toFixed(1)} years`;
 }
 
-function formatCad(value: number | null): string {
-  if (value === null) return "—";
-  return formatCurrency(value, "CAD");
-}
-
 const COLORS = [...CHART_PALETTE];
 
 export default function Insights() {
+  const { fmt } = useMoney();
+  const formatCad = (value: number | null): string => (value === null ? "—" : fmt(value, "CAD"));
   const [monthlyExpenses, setMonthlyExpenses] = useState(5000);
   const [monthlySavings, setMonthlySavings] = useState(2000);
   const [showFIREDetails, setShowFIREDetails] = useState(false);
@@ -255,56 +252,26 @@ export default function Insights() {
         animate={{ opacity: 1, y: 0 }}
         className="mb-8"
       >
-        <Card variant="highlight" className="overflow-hidden">
-          <div className="relative p-8">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-primary-500/10 to-transparent rounded-full -translate-y-1/2 translate-x-1/2" />
-            <div className="relative">
-              <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 mb-2">
-                <Sparkles className="w-4 h-4" />
-                Net Worth (CAD)
-              </div>
-              <div className="text-4xl font-bold text-slate-900 dark:text-white mb-4">
-                {formatCad(insights.net_worth.total_cad)}
-              </div>
-              <div className="flex items-center gap-6">
-                {insights.net_worth.change_1m_percent !== null && (
-                  <div
-                    className={cn(
-                      "flex items-center text-sm",
-                      insights.net_worth.change_1m_percent >= 0
-                        ? "text-success-600 dark:text-success-400"
-                        : "text-danger-600 dark:text-danger-400",
-                    )}
-                  >
-                    {insights.net_worth.change_1m_percent >= 0 ? (
-                      <ArrowUpRight className="w-4 h-4 mr-1" />
-                    ) : (
-                      <ArrowDownRight className="w-4 h-4 mr-1" />
-                    )}
-                    {formatPercent(insights.net_worth.change_1m_percent)} (30d)
-                  </div>
-                )}
-                {insights.net_worth.change_ytd_percent !== null && (
-                  <div
-                    className={cn(
-                      "flex items-center text-sm",
-                      insights.net_worth.change_ytd_percent >= 0
-                        ? "text-success-600 dark:text-success-400"
-                        : "text-danger-600 dark:text-danger-400",
-                    )}
-                  >
-                    {insights.net_worth.change_ytd_percent >= 0 ? (
-                      <ArrowUpRight className="w-4 h-4 mr-1" />
-                    ) : (
-                      <ArrowDownRight className="w-4 h-4 mr-1" />
-                    )}
-                    {formatPercent(insights.net_worth.change_ytd_percent)} YTD
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </Card>
+        <PageHero
+          label="Net worth (CAD)"
+          value={<Money value={insights.net_worth.total_cad} />}
+          delta={
+            <>
+              {insights.net_worth.change_1m_percent !== null && (
+                <span className="inline-flex items-center gap-1">
+                  <Delta percent={insights.net_worth.change_1m_percent} />
+                  <span className="text-ink-subtle">30 days</span>
+                </span>
+              )}
+              {insights.net_worth.change_ytd_percent !== null && (
+                <span className="inline-flex items-center gap-1">
+                  <Delta percent={insights.net_worth.change_ytd_percent} />
+                  <span className="text-ink-subtle">year to date</span>
+                </span>
+              )}
+            </>
+          }
+        />
       </motion.div>
 
       {/* Quick Stats */}
@@ -315,28 +282,20 @@ export default function Insights() {
         className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8"
       >
         <MetricCard
-          title="Total Assets"
-          value={formatCad(insights.net_worth.total_assets_cad)}
+          label="Total assets"
+          value={<Money value={insights.net_worth.total_assets_cad} />}
           icon={TrendingUp}
-          iconColor="text-success-500"
         />
         <MetricCard
-          title="Total Liabilities"
-          value={formatCad(insights.net_worth.total_liabilities_cad)}
+          label="Total liabilities"
+          value={<Money value={insights.net_worth.total_liabilities_cad} />}
           icon={TrendingDown}
-          iconColor="text-danger-500"
         />
         <MetricCard
-          title="YTD Change"
-          value={formatPercent(insights.net_worth.change_ytd_percent)}
-          valueColor={
-            (insights.net_worth.change_ytd_percent || 0) >= 0
-              ? "text-success-600"
-              : "text-danger-600"
-          }
+          label="Change this year"
+          value={<Money value={insights.net_worth.change_ytd} signed tone="auto" />}
+          delta={<Delta percent={insights.net_worth.change_ytd_percent} />}
           icon={Calendar}
-          iconColor="text-accent-500"
-          subtitle={formatCad(insights.net_worth.change_ytd)}
         />
       </motion.div>
 
@@ -758,35 +717,3 @@ export default function Insights() {
   );
 }
 
-interface MetricCardProps {
-  title: string;
-  value: string;
-  icon: React.ElementType;
-  iconColor?: string;
-  valueColor?: string;
-  subtitle?: string;
-}
-
-function MetricCard({
-  title,
-  value,
-  icon: Icon,
-  iconColor = "text-slate-500",
-  valueColor = "text-slate-900 dark:text-white",
-  subtitle,
-}: MetricCardProps) {
-  return (
-    <Card>
-      <CardContent className="p-6">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm text-slate-500 dark:text-slate-400">{title}</span>
-          <Icon className={cn("w-5 h-5", iconColor)} />
-        </div>
-        <div className={cn("text-2xl font-bold", valueColor)}>{value}</div>
-        {subtitle && (
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{subtitle}</p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}

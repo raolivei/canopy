@@ -35,6 +35,10 @@ Pre-release **0.x**; **1.0.0** when feature-complete.
 - Releases are cut by tag: merging to `main` no longer builds images; a `vX.Y.Z` tag matching `VERSION` builds both images once, and pull-request builds no longer push - #156
 - CHANGELOG: Simplified to Keep a Changelog standard (74% reduction)
 - Ruff config inlined in backend/pyproject.toml (shared extend path did not exist); mechanical lint and format fixes across the backend - #108
+- Build the frontend image on native hosted ARM64 so Next.js does not compile under CPU emulation.
+- Moved Ask Canopy to the sidebar and mobile More menu so it no longer covers amounts or controls.
+- Refreshed the Canopy tree and sun mark, app icons, wordmarks and social preview. Improved navigation, chart contrast, dark mode and financial typography.
+- Frontend design foundation: light/dark colour tokens shared by pages and charts; theme choice (light, dark or system) kept across reloads without a flash; self-hosted Inter; one API client and one money format (`<Money>`: privacy-masked, tabular figures, "—" instead of $0.00 for missing values); grouped navigation shared by the sidebar, a mobile "More" sheet and the command palette; shared `MetricCard` and `PageHero`; buttons, inputs, selects, tables, tabs, badges and toasts use the tokens; Tailwind's standard breakpoints are back (`sm` was 375px, so phones got desktop layouts); dialogs move focus in, keep Tab inside and return focus on close, and deleting a transaction shows what will be removed - #156, #50, #53
 
 ### Fixed
 - Database migrations take a PostgreSQL advisory lock, so API pods that start together migrate one at a time; new CI job upgrades an empty PostgreSQL database twice at once and checks the schema against the models; that check found models drifting from the migrated schema (`budgets.period` mapped as a native enum over a VARCHAR column, missing index declarations), now aligned with no schema change. Removed `k8s/secrets-template.yaml` (secrets come from Vault); DEPLOYMENT.md describes the GitOps path - #48, #49
@@ -46,6 +50,7 @@ Pre-release **0.x**; **1.0.0** when feature-complete.
 - Auto-label workflow: Added concurrency group to cancel duplicate runs
 - Backend test suite green again: SQLite JSON variant for transaction tags, rules engine tag reassignment, contextual-insights test model column; rule override semantics documented and tested - #109
 - Frontend Docker build: use `npm ci` with lockfile, install verification, and registry retries; build on `ubuntu-latest`; regenerate `package-lock.json` against public npm (fixes CodeArtifact E401 in CI)
+- Assistant chat requested `undefined/v1/...` and the Integrations page was disabled when `NEXT_PUBLIC_API_URL` was unset, which is how production runs: both use same-origin API URLs; Hide amounts now also masks tables, chart axes and tooltips and uses the symbol the amount would show; masked changes on Cash Flow and Transactions are no longer coloured; there is one Hide amounts control (sidebar, mobile More sheet, command palette) instead of a second copy in page headers; amounts that round to zero no longer show as "-$0.00"; the assistant button no longer covers the mobile tab bar; every Wallet page is reachable on mobile; removed the dead "Bank CSV" import option - #156
 
 ### Removed
 - Floating AI financial assistant button (bottom-right "More" button)

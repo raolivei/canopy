@@ -6,13 +6,13 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { formatCurrency, formatCurrencyCompact } from "@/utils/currency";
 import {
   CHART_PALETTE,
   getTooltipStyle,
   isDarkMode as checkDarkMode,
 } from "@/utils/chartTheme";
 import { cn } from "@/utils/cn";
+import { useMoney } from "@/hooks/useMoney";
 
 const RADIAN = Math.PI / 180;
 
@@ -81,6 +81,7 @@ export function CategoryBreakdown({
   showLegend = true,
   maxLegendHeight = "max-h-40",
 }: CategoryBreakdownProps) {
+  const { fmt: formatCurrency, fmtCompact: formatCurrencyCompact } = useMoney();
   const dark = checkDarkMode();
 
   return (

@@ -23,8 +23,8 @@ import {
   useCurrencyView,
   viewCurrency,
 } from "@/hooks/useCurrencyView";
+import { API_BASE as API_URL } from "@/lib/api";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 type AccountKind =
   | "checking"

@@ -12,6 +12,7 @@
     "test:a11y": "jest --testPathPattern=accessibility"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
     "@tanstack/react-query": "^5.90.8",
     "clsx": "^2.1.0",
     "date-fns": "^2.30.0",

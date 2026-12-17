@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
 import { Select, MultiSelect } from "@/components/ui/Select";
 import { Badge, CurrencyBadge } from "@/components/ui/Badge";
-import { Modal } from "@/components/ui/Modal";
+import { ConfirmModal, Modal } from "@/components/ui/Modal";
+import { MetricCard } from "@/components/ui/MetricCard";
+import { Money } from "@/components/ui/Money";
 import { SkeletonList } from "@/components/ui/Skeleton";
 import {
   Plus,
@@ -24,9 +26,10 @@ import {
   X,
 } from "lucide-react";
 import { format, isToday, isYesterday, isThisWeek, isThisMonth, parseISO } from "date-fns";
-import { formatCurrency } from "@/utils/currency";
 import { cn } from "@/utils/cn";
 import { motion, AnimatePresence } from "framer-motion";
+import { API_BASE as API_URL } from "@/lib/api";
+import { useMoney } from "@/hooks/useMoney";
 
 interface Transaction {
   id: number;
@@ -44,7 +47,6 @@ interface Transaction {
   import_source?: string;
 }
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
 const CATEGORIES = [
   "Food & Dining",
@@ -273,55 +275,24 @@ export default function Transactions() {
         transition={{ duration: 0.3 }}
         className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6"
       >
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Income</p>
-                <p className="text-2xl font-semibold text-success-600 dark:text-success-400 mt-1">
-                  {formatCurrency(totalIncome, displayCurrency)}
-                </p>
-              </div>
-              <div className="p-2 bg-success-100 dark:bg-success-900/30 rounded-lg">
-                <TrendingUp className="w-5 h-5 text-success-600 dark:text-success-400" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Expenses</p>
-                <p className="text-2xl font-semibold text-danger-600 dark:text-danger-400 mt-1">
-                  {formatCurrency(totalExpenses, displayCurrency)}
-                </p>
-              </div>
-              <div className="p-2 bg-danger-100 dark:bg-danger-900/30 rounded-lg">
-                <TrendingDown className="w-5 h-5 text-danger-600 dark:text-danger-400" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Net</p>
-                <p className={cn("text-2xl font-semibold mt-1", net >= 0 ? "text-success-600 dark:text-success-400" : "text-danger-600 dark:text-danger-400")}>
-                  {formatCurrency(net, displayCurrency)}
-                </p>
-              </div>
-              <div className={cn("p-2 rounded-lg", net >= 0 ? "bg-success-100 dark:bg-success-900/30" : "bg-danger-100 dark:bg-danger-900/30")}>
-                {net >= 0 ? (
-                  <TrendingUp className="w-5 h-5 text-success-600 dark:text-success-400" />
-                ) : (
-                  <TrendingDown className="w-5 h-5 text-danger-600 dark:text-danger-400" />
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <MetricCard
+          label="Money in"
+          value={<Money value={totalIncome} currency={displayCurrency} />}
+          hint="Positive amounts in this list"
+          icon={TrendingUp}
+        />
+        <MetricCard
+          label="Money out"
+          value={<Money value={Math.abs(totalExpenses)} currency={displayCurrency} />}
+          hint="Negative amounts, transfers included"
+          icon={TrendingDown}
+        />
+        <MetricCard
+          label="Net"
+          value={<Money value={net} currency={displayCurrency} tone="auto" />}
+          hint="Money in minus money out"
+          icon={ArrowLeftRight}
+        />
       </motion.div>
 
       {/* Filters */}
@@ -485,7 +456,7 @@ export default function Transactions() {
           <div className="space-y-6">
             {Object.entries(groupedTransactions).map(([dateLabel, txs]) => (
               <div key={dateLabel}>
-                <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-3 sticky top-0 bg-slate-50 dark:bg-slate-950 py-2 z-10">
+                <h3 className="text-sm font-medium text-ink-muted mb-3 sticky top-0 bg-canvas/95 backdrop-blur py-2 z-10">
                   {dateLabel}
                 </h3>
                 <Card>
@@ -582,12 +553,19 @@ export default function Transactions() {
   );
 }
 
+const TYPE_LABEL: Record<Transaction["type"], string> = {
+  income: "income",
+  expense: "expense",
+  transfer: "transfer",
+};
+
 interface TransactionRowProps {
   transaction: Transaction;
   onDelete: (id: number) => void;
 }
 
 function TransactionRow({ transaction: tx, onDelete }: TransactionRowProps) {
+  const { fmt: formatCurrency } = useMoney();
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
 
   return (
@@ -645,52 +623,45 @@ function TransactionRow({ transaction: tx, onDelete }: TransactionRowProps) {
           <CurrencyBadge currency={tx.currency} className="mt-0.5" />
         </div>
         <button
+          type="button"
           onClick={() => setShowConfirmDelete(true)}
-          className="p-2 text-slate-400 hover:text-danger-600 dark:hover:text-danger-400 opacity-0 group-hover:opacity-100 transition-opacity rounded-md hover:bg-danger-50 dark:hover:bg-danger-900/30"
+          aria-label={`Delete transaction: ${tx.description}`}
+          className="p-2 text-ink-subtle hover:text-negative opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity rounded-md hover:bg-negative/10"
         >
-          <Trash2 className="w-4 h-4" />
+          <Trash2 className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>
 
-      <AnimatePresence>
-        {showConfirmDelete && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50"
-            onClick={() => setShowConfirmDelete(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.95 }}
-              animate={{ scale: 1 }}
-              exit={{ scale: 0.95 }}
-              className="bg-white dark:bg-slate-900 rounded-xl p-6 max-w-sm w-full shadow-xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-2">Delete Transaction</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-                Are you sure you want to delete this transaction? This action cannot be undone.
-              </p>
-              <div className="flex gap-3 justify-end">
-                <Button variant="secondary" size="sm" onClick={() => setShowConfirmDelete(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={() => {
-                    onDelete(tx.id);
-                    setShowConfirmDelete(false);
-                  }}
-                >
-                  Delete
-                </Button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <ConfirmModal
+        isOpen={showConfirmDelete}
+        onClose={() => setShowConfirmDelete(false)}
+        onConfirm={() => {
+          onDelete(tx.id);
+          setShowConfirmDelete(false);
+        }}
+        title="Delete this transaction?"
+        description="It will no longer count in Cash Flow, Budgets or reports. This can't be undone."
+        confirmText="Delete"
+        variant="danger"
+      >
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm">
+          <dt className="text-ink-subtle">Date</dt>
+          <dd className="text-ink">{format(parseISO(tx.date), "MMM d, yyyy")}</dd>
+          <dt className="text-ink-subtle">Description</dt>
+          <dd className="min-w-0 break-words text-ink">{tx.description}</dd>
+          {tx.account && (
+            <>
+              <dt className="text-ink-subtle">Account</dt>
+              <dd className="min-w-0 break-words text-ink">{tx.account}</dd>
+            </>
+          )}
+          <dt className="text-ink-subtle">Amount</dt>
+          <dd className="text-ink">
+            <Money value={Math.abs(tx.amount)} currency={tx.currency} />
+            <span className="ml-1.5 text-ink-subtle">{TYPE_LABEL[tx.type]}</span>
+          </dd>
+        </dl>
+      </ConfirmModal>
     </div>
   );
 }

@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, PiggyBank, TrendingDown, TrendingUp } from "lucide-react";
+import { AlertTriangle, PiggyBank, TrendingDown, TrendingUp } from "lucide-react";
 
 import PageLayout, { PageHeader } from "@/components/layout/PageLayout";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
+import { MetricCard } from "@/components/ui/MetricCard";
+import { Delta, Money } from "@/components/ui/Money";
 import { PeriodSelector } from "@/components/ui/PeriodSelector";
 import { Select } from "@/components/ui/Select";
 import { SkeletonChart, SkeletonMetricCard } from "@/components/ui/Skeleton";
@@ -32,15 +34,11 @@ import {
   toCashflowSummaryData,
   toCategoryData,
 } from "@/utils/cashflowMapping";
-import { cn } from "@/utils/cn";
 import type { TimePeriod } from "@/utils/dateFiltering";
+import { apiRequest } from "@/lib/api";
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-
-async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`);
-  if (!res.ok) throw new Error(`Request failed (${res.status})`);
-  return res.json();
+function getJson<T>(path: string): Promise<T> {
+  return apiRequest<T>(path);
 }
 
 const COMPARISON_OPTIONS = [
@@ -48,36 +46,6 @@ const COMPARISON_OPTIONS = [
   { value: "quarter", label: "Quarter vs previous quarter" },
   { value: "year", label: "Year vs previous year" },
 ];
-
-function MetricCard({
-  title,
-  value,
-  subtitle,
-  icon,
-  tone = "neutral",
-}: {
-  title: string;
-  value: string;
-  subtitle?: string;
-  icon: React.ReactNode;
-  tone?: "neutral" | "good" | "bad";
-}) {
-  const iconBg = {
-    neutral: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300",
-    good: "bg-success-100 dark:bg-success-900/30 text-success-600 dark:text-success-400",
-    bad: "bg-danger-100 dark:bg-danger-900/30 text-danger-600 dark:text-danger-400",
-  }[tone];
-  return (
-    <Card>
-      <CardContent className="p-5">
-        <div className={cn("mb-3 inline-flex rounded-lg p-2", iconBg)}>{icon}</div>
-        <p className="mb-1 text-sm font-medium text-slate-500 dark:text-slate-400">{title}</p>
-        <p className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{value}</p>
-        {subtitle && <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{subtitle}</p>}
-      </CardContent>
-    </Card>
-  );
-}
 
 /** Amounts that could not be converted are shown, never hidden inside a total. */
 function FxNotice({ unconverted, currency }: { unconverted: Record<string, CurrencyFlow>; currency: string }) {
@@ -114,7 +82,7 @@ function ComparisonCard({
   isLoading: boolean;
   currency: string;
 }) {
-  const { fmt, pct } = useMoney();
+  const { fmt, pct, privacyMode } = useMoney();
   const rows: { label: string; current: number; prior: number; delta: number; invert?: boolean }[] = data
     ? [
         { label: "Income", current: data.current.income, prior: data.prior.income, delta: data.delta.income },
@@ -142,38 +110,33 @@ function ComparisonCard({
         {isLoading || !data ? (
           <SkeletonChart className="h-32" />
         ) : (
-          <dl className="divide-y divide-slate-100 dark:divide-slate-800">
-            {rows.map(({ label, current, prior, delta, invert }) => {
-              const good = invert ? delta <= 0 : delta >= 0;
-              return (
-                <div key={label} className="grid grid-cols-3 gap-2 py-2 text-sm">
-                  <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
-                  <dd className="text-right font-medium text-slate-900 dark:text-white">
-                    {fmt(current, currency)}
-                    <span className="block text-xs font-normal text-slate-400">was {fmt(prior, currency)}</span>
-                  </dd>
-                  <dd
-                    className={cn(
-                      "flex items-start justify-end gap-1 text-right font-medium",
-                      good ? "text-success-600 dark:text-success-400" : "text-danger-600 dark:text-danger-400",
-                    )}
-                  >
-                    {delta >= 0 ? <ArrowUpRight className="h-4 w-4" aria-hidden /> : <ArrowDownRight className="h-4 w-4" aria-hidden />}
-                    {fmt(delta, currency)}
-                  </dd>
-                </div>
-              );
-            })}
+          <dl className="divide-y divide-line">
+            {rows.map(({ label, current, prior, delta, invert }) => (
+              <div key={label} className="grid grid-cols-3 gap-2 py-2 text-sm">
+                <dt className="text-ink-muted">{label}</dt>
+                <dd className="num text-right font-medium text-ink">
+                  {fmt(current, currency)}
+                  <span className="block text-xs font-normal text-ink-subtle">was {fmt(prior, currency)}</span>
+                </dd>
+                <dd className="flex items-start justify-end">
+                  <Delta amount={delta} currency={currency} invert={invert} />
+                </dd>
+              </div>
+            ))}
             <div className="grid grid-cols-3 gap-2 py-2 text-sm">
-              <dt className="text-slate-500 dark:text-slate-400">Savings rate</dt>
-              <dd className="text-right font-medium text-slate-900 dark:text-white">
+              <dt className="text-ink-muted">Savings rate</dt>
+              <dd className="num text-right font-medium text-ink">
                 {data.current.savings_rate === null ? "—" : pct(data.current.savings_rate * 100, 1)}
-                <span className="block text-xs font-normal text-slate-400">
+                <span className="block text-xs font-normal text-ink-subtle">
                   was {data.prior.savings_rate === null ? "—" : pct(data.prior.savings_rate * 100, 1)}
                 </span>
               </dd>
-              <dd className="text-right font-medium text-slate-700 dark:text-slate-200">
-                {data.delta.savings_rate_points === null ? "—" : `${data.delta.savings_rate_points >= 0 ? "+" : ""}${data.delta.savings_rate_points.toFixed(1)} pts`}
+              <dd className="num text-right font-medium text-ink-muted">
+                {data.delta.savings_rate_points === null
+                  ? "—"
+                  : privacyMode
+                    ? "**** pts"
+                    : `${data.delta.savings_rate_points >= 0 ? "+" : ""}${data.delta.savings_rate_points.toFixed(1)} pts`}
               </dd>
             </div>
           </dl>
@@ -232,9 +195,7 @@ export default function CashflowPage() {
       header: "Net",
       accessorKey: "net",
       align: "right",
-      cell: (v: number) => (
-        <span className={v >= 0 ? "text-success-600 dark:text-success-400" : "text-danger-600 dark:text-danger-400"}>{fmt(v, currency)}</span>
-      ),
+      cell: (v: number) => <Money value={v} currency={currency} tone="auto" />,
     },
     {
       id: "savings_rate",
@@ -302,20 +263,29 @@ export default function CashflowPage() {
         className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4"
         aria-label="Period totals"
       >
-        <MetricCard title="Income" value={fmt(totals.income, currency)} subtitle={`${months.length} months`} icon={<TrendingUp className="h-5 w-5" />} tone="good" />
-        <MetricCard title="Expenses" value={fmt(totals.expenses, currency)} subtitle={`${months.length} months`} icon={<TrendingDown className="h-5 w-5" />} tone="bad" />
         <MetricCard
-          title="Net"
-          value={fmt(totals.net, currency)}
-          subtitle={totals.net >= 0 ? "Saved" : "Overspent"}
-          icon={totals.net >= 0 ? <PiggyBank className="h-5 w-5" /> : <ArrowDownRight className="h-5 w-5" />}
-          tone={totals.net >= 0 ? "good" : "bad"}
+          label="Income"
+          value={<Money value={totals.income} currency={currency} />}
+          hint={`${months.length} months`}
+          icon={TrendingUp}
         />
         <MetricCard
-          title="Savings rate"
-          value={totals.savings_rate === null ? "—" : pct(totals.savings_rate * 100, 1)}
-          subtitle={totals.savings_rate === null ? "No income in period" : "Net ÷ income"}
-          icon={<PiggyBank className="h-5 w-5" />}
+          label="Expenses"
+          value={<Money value={totals.expenses} currency={currency} />}
+          hint={`${months.length} months`}
+          icon={TrendingDown}
+        />
+        <MetricCard
+          label="Net"
+          value={<Money value={totals.net} currency={currency} tone="auto" />}
+          hint={totals.net >= 0 ? "Saved" : "Overspent"}
+          icon={PiggyBank}
+        />
+        <MetricCard
+          label="Savings rate"
+          value={<span className="num">{totals.savings_rate === null ? "—" : pct(totals.savings_rate * 100, 1)}</span>}
+          hint={totals.savings_rate === null ? "No income in period" : "Net ÷ income"}
+          icon={PiggyBank}
         />
       </motion.div>
 

@@ -118,8 +118,8 @@ export function Table<T>({
           <thead>
             <tr
               className={cn(
-                "border-b border-slate-200 dark:border-slate-800",
-                stickyHeader && "sticky top-0 z-10 bg-white dark:bg-slate-900"
+                "border-b border-line",
+                stickyHeader && "sticky top-0 z-10 bg-surface"
               )}
             >
               {columns.map((column) => {
@@ -132,11 +132,11 @@ export function Table<T>({
                     key={column.id}
                     className={cn(
                       headerPadding,
-                      "text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider",
-                      "bg-slate-50/80 dark:bg-slate-900/80",
+                      "text-xs font-medium text-ink-muted uppercase tracking-wider",
+                      "bg-muted/80",
                       align === "right" && "text-right",
                       align === "center" && "text-center",
-                      isSortable && "cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-300 transition-colors",
+                      isSortable && "cursor-pointer select-none hover:text-ink transition-colors",
                       column.headerClassName
                     )}
                     onClick={isSortable ? () => handleSort(column.id) : undefined}
@@ -162,12 +162,12 @@ export function Table<T>({
               })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          <tbody className="divide-y divide-line">
             {paginatedData.length === 0 ? (
               <tr>
                 <td
                   colSpan={columns.length}
-                  className="px-4 py-12 text-center text-slate-400 dark:text-slate-500"
+                  className="px-4 py-12 text-center text-ink-subtle"
                 >
                   {emptyMessage}
                 </td>
@@ -185,8 +185,8 @@ export function Table<T>({
                     className={cn(
                       "transition-colors",
                       onRowClick && "cursor-pointer",
-                      "hover:bg-slate-50 dark:hover:bg-slate-800/50",
-                      striped && rowIndex % 2 === 1 && "bg-slate-50/50 dark:bg-slate-800/20",
+                      "hover:bg-muted",
+                      striped && rowIndex % 2 === 1 && "bg-muted/50",
                       rowClassName?.(row, globalIndex)
                     )}
                   >
@@ -199,7 +199,7 @@ export function Table<T>({
                           key={column.id}
                           className={cn(
                             cellPadding,
-                            "text-slate-700 dark:text-slate-300",
+                            "text-ink",
                             align === "right" && "text-right",
                             align === "center" && "text-center",
                             column.className
@@ -218,18 +218,18 @@ export function Table<T>({
       </div>
 
       {showPagination && (
-        <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 dark:border-slate-800">
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between px-4 py-3 border-t border-line">
+          <p className="text-sm text-ink-muted">
             Showing{" "}
-            <span className="font-medium text-slate-700 dark:text-slate-300">
+            <span className="font-medium text-ink">
               {(currentPage - 1) * pageSize + 1}
             </span>
             {" "}to{" "}
-            <span className="font-medium text-slate-700 dark:text-slate-300">
+            <span className="font-medium text-ink">
               {Math.min(currentPage * pageSize, data.length)}
             </span>
             {" "}of{" "}
-            <span className="font-medium text-slate-700 dark:text-slate-300">
+            <span className="font-medium text-ink">
               {data.length}
             </span>
           </p>
@@ -239,8 +239,8 @@ export function Table<T>({
               disabled={currentPage === 1}
               className={cn(
                 "p-1.5 rounded-md transition-colors",
-                "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300",
-                "hover:bg-slate-100 dark:hover:bg-slate-800",
+                "text-ink-muted hover:text-ink",
+                "hover:bg-muted",
                 "disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
               )}
             >
@@ -266,7 +266,7 @@ export function Table<T>({
                     "w-8 h-8 rounded-md text-sm font-medium transition-colors",
                     page === currentPage
                       ? "bg-primary-50 text-primary-700 dark:bg-primary-950/50 dark:text-primary-300"
-                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      : "text-ink-muted hover:bg-muted"
                   )}
                 >
                   {page}
@@ -278,8 +278,8 @@ export function Table<T>({
               disabled={currentPage === totalPages}
               className={cn(
                 "p-1.5 rounded-md transition-colors",
-                "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300",
-                "hover:bg-slate-100 dark:hover:bg-slate-800",
+                "text-ink-muted hover:text-ink",
+                "hover:bg-muted",
                 "disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
               )}
             >

@@ -3,15 +3,23 @@ import { MessageCircle, X, Minimize2, Sparkles, Maximize2 } from 'lucide-react';
 import { AssistantChat } from './AssistantChat';
 import { motion, AnimatePresence } from 'framer-motion';
 
-export function FloatingAssistant() {
-  const [isOpen, setIsOpen] = useState(false);
+interface FloatingAssistantProps {
+  isOpen: boolean;
+  setIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+export function FloatingAssistant({ isOpen, setIsOpen }: FloatingAssistantProps) {
   const [isMinimized, setIsMinimized] = useState(false);
   const [conversationId, setConversationId] = useState<number | undefined>();
+
+  useEffect(() => {
+    if (!isOpen) setIsMinimized(false);
+  }, [isOpen]);
 
   // Keyboard shortcut: Cmd/Ctrl + Shift + A
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'a') {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
         e.preventDefault();
         setIsOpen(prev => !prev);
       }
@@ -23,70 +31,10 @@ export function FloatingAssistant() {
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
+  }, [isOpen, setIsOpen]);
 
   return (
     <>
-      {/* Floating Button */}
-      <AnimatePresence>
-        {!isOpen && (
-          <motion.div
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0, opacity: 0 }}
-            className="fixed bottom-6 right-6 z-50"
-          >
-            <motion.button
-              whileHover={{ scale: 1.05, rotate: [0, -10, 10, -10, 0] }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => setIsOpen(true)}
-              className="group relative w-16 h-16 bg-gradient-to-br from-primary-600 to-primary-700 hover:from-primary-700 hover:to-primary-800 text-white rounded-full shadow-xl hover:shadow-2xl transition-all flex items-center justify-center overflow-hidden"
-              aria-label="Open AI Assistant (⌘⇧A)"
-            >
-              {/* Animated background gradient */}
-              <motion.div
-                className="absolute inset-0 bg-gradient-to-r from-primary-400 via-primary-600 to-primary-800 opacity-75"
-                animate={{
-                  scale: [1, 1.2, 1],
-                  rotate: [0, 180, 360],
-                }}
-                transition={{
-                  duration: 8,
-                  repeat: Infinity,
-                  ease: "linear",
-                }}
-                style={{ filter: 'blur(20px)' }}
-              />
-              
-              {/* Icon with subtle animation */}
-              <motion.div
-                className="relative z-10"
-                animate={{ y: [0, -2, 0] }}
-                transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-              >
-                <MessageCircle className="w-7 h-7" />
-              </motion.div>
-              
-              {/* Sparkle indicator */}
-              <motion.div
-                className="absolute -top-1 -right-1"
-                animate={{ scale: [1, 1.2, 1], rotate: [0, 180, 360] }}
-                transition={{ duration: 3, repeat: Infinity }}
-              >
-                <Sparkles className="w-5 h-5 text-yellow-300 drop-shadow-lg" />
-              </motion.div>
-              
-              {/* Tooltip */}
-              <div className="absolute bottom-full right-0 mb-2 px-3 py-2 bg-slate-900 text-white text-xs rounded-lg shadow-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                Ask AI Assistant
-                <kbd className="ml-2 px-1.5 py-0.5 bg-slate-800 rounded text-[10px]">⌘⇧A</kbd>
-                <div className="absolute top-full right-4 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-slate-900" />
-              </div>
-            </motion.button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Desktop Chat Window */}
       <AnimatePresence>
         {isOpen && !isMinimized && (
@@ -95,10 +43,7 @@ export function FloatingAssistant() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="hidden lg:flex fixed bottom-6 right-6 z-50 w-[440px] h-[680px] rounded-2xl shadow-2xl flex-col overflow-hidden backdrop-blur-xl"
-            style={{
-              background: 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(248,250,252,0.98) 100%)',
-            }}
+            className="hidden lg:flex fixed bottom-6 right-6 z-50 w-[440px] h-[min(680px,calc(100dvh-3rem))] bg-surface rounded-2xl shadow-2xl flex-col overflow-hidden backdrop-blur-xl"
           >
             {/* Glassmorphism border */}
             <div className="absolute inset-0 rounded-2xl border border-white/20 pointer-events-none" />

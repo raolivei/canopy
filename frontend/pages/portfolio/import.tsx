@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Upload, CheckCircle, AlertCircle, X, ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { API_BASE as API_URL } from "@/lib/api";
 
 // Mirrors backend/services/wealthsimple/filename_parser.py::is_wealthsimple_filename.
 // Keep in sync.
@@ -41,7 +42,6 @@ function looksLikeMonarch(filename: string): boolean {
   );
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
 interface FileResult {
   filename: string;

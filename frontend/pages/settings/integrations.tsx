@@ -11,7 +11,6 @@ import {
   ExternalLink,
   Check,
   X,
-  AlertCircle,
   RefreshCw,
   ChevronRight,
   Key,
@@ -23,22 +22,16 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/utils/cn";
+import { ApiUnreachableError, apiUrl } from "@/lib/api";
 
-/** Base URL for ``/v1/integrations/*`` — never use a relative fallback (breaks Sync with "Failed to fetch"). */
+/** Base URL for ``/v1/integrations/*`` (same-origin when NEXT_PUBLIC_API_URL is unset). */
 function integrationsRoot(): string {
-  const base = (process.env.NEXT_PUBLIC_API_URL || "").trim().replace(/\/$/, "");
-  return base ? `${base}/v1/integrations` : "";
-}
-
-function missingApiUrlMessage(): string {
-  return "NEXT_PUBLIC_API_URL is not set. Add it to frontend/.env.local (for example http://localhost:8000) so the browser can reach the Canopy API.";
+  return apiUrl("/v1/integrations");
 }
 
 function integrationNetworkError(err: unknown): string {
   if (err instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(String(err.message))) {
-    return integrationsRoot()
-      ? "Could not reach the Canopy backend. Confirm the API is running and NEXT_PUBLIC_API_URL matches its URL (and CORS allows this origin)."
-      : missingApiUrlMessage();
+    return new ApiUnreachableError(err).message;
   }
   return err instanceof Error ? err.message : "Request failed";
 }
@@ -144,7 +137,6 @@ function WiseCard({ integration }: { integration: Integration }) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const root = integrationsRoot();
-    if (!root) return;
     const token = localStorage.getItem(WISE_TOKEN_KEY);
     const useSandbox = localStorage.getItem(WISE_SANDBOX_KEY) === "true";
     setSandbox(useSandbox);
@@ -178,10 +170,6 @@ function WiseCard({ integration }: { integration: Integration }) {
   const handleConnect = async () => {
     if (!apiToken.trim()) return;
     const root = integrationsRoot();
-    if (!root) {
-      setError(missingApiUrlMessage());
-      return;
-    }
     setIsConnecting(true);
     setError(null);
     try {
@@ -224,10 +212,6 @@ function WiseCard({ integration }: { integration: Integration }) {
       return;
     }
     const root = integrationsRoot();
-    if (!root) {
-      setError(missingApiUrlMessage());
-      return;
-    }
     setIsSyncing(true);
     setError(null);
     setSyncResult(null);
@@ -398,7 +382,6 @@ function QuestradeCard({ integration }: { integration: Integration }) {
       setRefreshToken(token);
     }
     const root = integrationsRoot();
-    if (!root) return;
     fetch(`${root}/questrade/status`)
       .then((r) => r.json())
       .then((data: { connected?: boolean }) => {
@@ -417,10 +400,6 @@ function QuestradeCard({ integration }: { integration: Integration }) {
 
   const handleConnect = async () => {
     const root = integrationsRoot();
-    if (!root) {
-      setError(missingApiUrlMessage());
-      return;
-    }
     if (!refreshToken.trim() && !serverTokenConfigured) return;
     setIsConnecting(true);
     setError(null);
@@ -466,10 +445,6 @@ function QuestradeCard({ integration }: { integration: Integration }) {
       return;
     }
     const root = integrationsRoot();
-    if (!root) {
-      setError(missingApiUrlMessage());
-      return;
-    }
     setIsSyncing(true);
     setError(null);
     setSyncResult(null);
@@ -773,28 +748,6 @@ export default function Integrations() {
           </Link>
         }
       />
-
-      {!integrationsRoot() && (
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-6"
-        >
-          <Card className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30">
-            <CardContent className="p-4">
-              <div className="flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                <div>
-                  <h3 className="font-medium text-amber-900 dark:text-amber-200">Backend URL not configured</h3>
-                  <p className="text-sm text-amber-800 dark:text-amber-300 mt-1">
-                    {missingApiUrlMessage()} Without it, the browser calls the wrong host and Questrade/Wise actions show &quot;Failed to fetch&quot;.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      )}
 
       {/* Info Banner */}
       <motion.div
