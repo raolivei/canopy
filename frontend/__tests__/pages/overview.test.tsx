@@ -110,12 +110,12 @@ const positions: PositionsResponse = {
 
 const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
 
-function renderOverview(points = timeline) {
+function renderOverview(points = timeline, portfolio = positions) {
   global.fetch = jest.fn(async (url: string) => {
     const path = url.replace(/^https?:\/\/[^/]+/, "");
     if (path.startsWith("/v1/networth/timeline")) return ok(points);
     if (path.startsWith("/v1/accounts")) return ok(accounts);
-    if (path.startsWith("/v1/portfolio/positions")) return ok(positions);
+    if (path.startsWith("/v1/portfolio/positions")) return ok(portfolio);
     if (path.startsWith("/v1/transactions"))
       return ok([
         { id: 1, description: "Grocery store", amount: -42.5, currency: "CAD", date: "2026-12-03T00:00:00", category: "Groceries" },
@@ -140,6 +140,17 @@ describe("Overview", () => {
     expect(screen.queryByText("+10.00%")).toBeNull();
     expect(screen.getByText(/Incomplete: no CAD rate for BRL/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Investments.*\$9,000\.00/ })).toHaveAttribute("href", "/investments");
+  });
+
+  it("distinguishes stale balances from missing values and explains unknown gains", async () => {
+    const current = { ...timeline.points[1], ...blank, stale_accounts: 1 };
+    renderOverview({ ...timeline, points: [timeline.points[0], current] }, {
+      ...positions,
+      totals: { ...positions.totals, unrealized_gain_cad: null, unrealized_pct: null, complete: false },
+    });
+    expect(await screen.findByText(/Includes 1 balance older than 45 days/)).toBeInTheDocument();
+    expect(screen.getByText("+$1,000.00")).toBeInTheDocument();
+    expect(await screen.findByText("Unrealized gain unavailable")).toBeInTheDocument();
   });
 
   it("lists card payments, top holdings, recent transactions and freshness", async () => {

@@ -189,18 +189,18 @@ export default function Overview() {
             delta={
               <>
                 {lastMonth && (
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex flex-wrap items-center gap-1">
                     <Delta amount={lastMonth.amount} percent={lastMonth.pct} /> since {formatAccountDate(lastMonth.from)}
                   </span>
                 )}
                 {lastYear && (
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex flex-wrap items-center gap-1">
                     <Delta amount={lastYear.amount} percent={lastYear.pct} /> since {formatAccountDate(lastYear.from)}
                   </span>
                 )}
               </>
             }
-            hint={reasons.length ? `Incomplete: ${reasons.join("; ")}` : `As of ${formatAccountDate(latest.date)}`}
+            hint={reasons.length ? `${latest.complete ? "Includes " : "Incomplete: "}${reasons.join("; ")}` : `As of ${formatAccountDate(latest.date)}`}
             actions={<PeriodSelector selectedPeriod={period} onPeriodChange={setPeriod} />}
             className="mb-6"
           >
@@ -273,13 +273,17 @@ export default function Overview() {
             <>
               <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 [&>*]:flex-wrap">
                 <Money value={holdings.length ? positions.data.totals.market_value_cad : null} className="text-2xl font-semibold text-ink" />
-                {positions.data.totals.unrealized_gain_cad != null && (
-                  <Delta
-                    amount={positions.data.totals.unrealized_gain_cad}
-                    percent={positions.data.totals.unrealized_pct != null ? positions.data.totals.unrealized_pct * 100 : null}
-                  />
+                {positions.data.totals.unrealized_gain_cad != null ? (
+                  <>
+                    <Delta
+                      amount={positions.data.totals.unrealized_gain_cad}
+                      percent={positions.data.totals.unrealized_pct != null ? positions.data.totals.unrealized_pct * 100 : null}
+                    />
+                    <span className="text-xs text-ink-subtle">unrealized</span>
+                  </>
+                ) : (
+                  <span className="text-xs text-ink-subtle">Unrealized gain unavailable</span>
                 )}
-                <span className="text-xs text-ink-subtle">unrealized</span>
               </div>
               <ul aria-label="Largest holdings" className="divide-y divide-line">
                 {holdings.map((h) => (
