@@ -21,11 +21,11 @@ export interface PageHeroProps {
 /** The page's headline number, shared by Overview, Investments and Insights. */
 export function PageHero({ label, value, delta, hint, actions, children, className }: PageHeroProps) {
   return (
-    <section className={cn("rounded-xl border border-line bg-surface p-5 sm:p-6", className)}>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <section className={cn("rounded-xl border border-line bg-surface bg-gradient-to-br from-brand-soft/50 via-surface to-surface p-4 shadow-sm sm:p-6", className)}>
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-ink-muted">{label}</p>
-          <div className="mt-1 text-4xl font-semibold tracking-tight text-ink sm:text-5xl">{value}</div>
+          <p className="text-sm font-semibold text-brand-strong">{label}</p>
+          <div className="mt-1 text-[clamp(1.75rem,8vw,2.25rem)] font-semibold leading-tight tracking-[-0.04em] text-ink [overflow-wrap:anywhere] sm:text-[2.75rem]">{value}</div>
           {(delta || hint) && (
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
               {delta}
@@ -33,7 +33,7 @@ export function PageHero({ label, value, delta, hint, actions, children, classNa
             </div>
           )}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {children && <div className="mt-6">{children}</div>}
     </section>

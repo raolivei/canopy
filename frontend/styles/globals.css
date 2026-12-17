@@ -19,27 +19,27 @@
 
 @layer base {
   :root {
-    --canvas: 246 247 244;
+    --canvas: 244 247 246;
     --surface: 255 255 255;
-    --muted: 239 241 237;
-    --line: 226 229 223;
-    --line-strong: 203 208 200;
-    --ink: 21 27 24;
-    --ink-muted: 77 87 81;
-    --ink-subtle: 120 129 123;
-    --brand: 42 111 79;
-    --brand-strong: 29 72 54;
-    --brand-soft: 228 240 232;
+    --muted: 235 241 238;
+    --line: 218 228 223;
+    --line-strong: 185 203 195;
+    --ink: 15 39 34;
+    --ink-muted: 64 88 81;
+    --ink-subtle: 84 106 99;
+    --brand: 6 112 84;
+    --brand-strong: 7 76 62;
+    --brand-soft: 218 243 232;
     --positive: 4 120 87;
     --negative: 190 18 60;
     --caution: 180 83 9;
     /* Chart series, in order of use */
-    --chart-1: 42 111 79;
-    --chart-2: 99 102 241;
-    --chart-3: 217 119 6;
-    --chart-4: 14 165 233;
+    --chart-1: 5 124 96;
+    --chart-2: 68 89 182;
+    --chart-3: 165 93 9;
+    --chart-4: 4 113 151;
     --chart-5: 219 39 119;
-    --chart-6: 132 204 22;
+    --chart-6: 87 119 29;
     --chart-7: 124 58 237;
     --chart-8: 100 116 139;
 
@@ -52,21 +52,21 @@
   }
 
   .dark {
-    --canvas: 11 14 13;
-    --surface: 19 23 21;
-    --muted: 28 33 31;
-    --line: 39 45 42;
+    --canvas: 10 23 22;
+    --surface: 17 35 33;
+    --muted: 27 48 45;
+    --line: 42 66 61;
     --line-strong: 58 66 62;
     --ink: 236 240 237;
     --ink-muted: 170 179 174;
-    --ink-subtle: 122 132 127;
-    --brand: 125 211 167;
-    --brand-strong: 167 230 196;
-    --brand-soft: 22 44 34;
+    --ink-subtle: 155 177 170;
+    --brand: 113 223 181;
+    --brand-strong: 166 242 208;
+    --brand-soft: 20 68 54;
     --positive: 52 211 153;
     --negative: 251 113 133;
     --caution: 251 191 36;
-    --chart-1: 125 211 167;
+    --chart-1: 113 223 181;
     --chart-2: 165 180 252;
     --chart-3: 251 191 36;
     --chart-4: 125 211 252;

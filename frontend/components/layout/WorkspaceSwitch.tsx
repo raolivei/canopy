@@ -41,7 +41,7 @@ export function WorkspaceSwitch({ workspace, onChange, collapsed = false, classN
               "flex flex-1 items-center justify-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
               selected
-                ? "bg-surface text-ink shadow-xs"
+                ? "bg-brand-strong text-surface shadow-sm"
                 : "text-ink-muted hover:text-ink",
             )}
           >

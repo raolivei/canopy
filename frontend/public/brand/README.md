@@ -12,7 +12,7 @@ Brand visuals for Canopy.
 
 ## Design
 
-Three overlapping tree-crown lobes arranged as a subtle "C" opening to the right, atop a short trunk, with a small warm-gold sun accent — an emerald→pine gradient on a deep forest-green rounded-square ground. Evokes shelter, growth, and a unified overview of your financial life.
+A branching tree and a rising sun sit on a deep spruce tile. Broad, flat shapes and open gaps keep the silhouette legible at favicon size. The mint, jade and gold accents carry through to the interface. Use the mark without additional cropping or corner rounding.
 
 ## Usage
 

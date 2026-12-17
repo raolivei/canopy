@@ -61,14 +61,14 @@ export default function Sidebar({ collapsed = false, onToggleCollapsed, onComman
       )}
     >
       {/* Brand */}
-      <div className={cn("flex h-16 items-center px-4", collapsed ? "justify-center" : "justify-between")}>
+      <div className={cn("flex h-[76px] items-center px-4", collapsed ? "justify-center" : "justify-between")}>
         <Link
           href="/"
           aria-label="Canopy home"
           className="flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
-          <Image src="/brand/canopy-icon.svg" alt="" width={28} height={28} className="h-7 w-7 rounded-lg" />
-          {!collapsed && <span className="text-[15px] font-semibold tracking-tight text-ink">Canopy</span>}
+          <Image src="/brand/canopy-icon.svg" alt="" width={34} height={34} className="h-[34px] w-[34px]" />
+          {!collapsed && <span className="text-[22px] font-bold tracking-[-0.045em] text-ink">Canopy</span>}
         </Link>
         {!collapsed && onToggleCollapsed && (
           <button
@@ -118,7 +118,7 @@ export default function Sidebar({ collapsed = false, onToggleCollapsed, onComman
               (collapsed ? (
                 <div className="mx-2 mb-2 border-t border-line" aria-hidden="true" />
               ) : (
-                <p className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+                <p className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-subtle">
                   {section.title}
                 </p>
               ))}
@@ -135,7 +135,7 @@ export default function Sidebar({ collapsed = false, onToggleCollapsed, onComman
                       className={cn(
                         "group flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
                         collapsed && "justify-center",
-                        active ? "bg-brand-soft text-brand-strong" : "text-ink-muted hover:bg-muted hover:text-ink",
+                        active ? "bg-brand-soft font-semibold text-brand-strong" : "text-ink-muted hover:bg-muted hover:text-ink",
                       )}
                     >
                       <Icon

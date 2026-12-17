@@ -1,52 +1,8 @@
-<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Canopy">
-  <defs>
-    <!-- Deep forest-green rounded-tile ground, matches the OG banner -->
-    <linearGradient id="canopyTile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%"   stop-color="#12382a"/>
-      <stop offset="100%" stop-color="#081a12"/>
-    </linearGradient>
-
-    <!-- Leaf lobe gradient: bright emerald top -> pine green bottom -->
-    <radialGradient id="canopyLeaf" cx="0.4" cy="0.3" r="0.85">
-      <stop offset="0%"   stop-color="#6ee7b7"/>
-      <stop offset="55%"  stop-color="#22c55e"/>
-      <stop offset="100%" stop-color="#065f46"/>
-    </radialGradient>
-
-    <!-- Gold sun accent -->
-    <radialGradient id="canopySun" cx="0.35" cy="0.35" r="0.7">
-      <stop offset="0%"   stop-color="#fde68a"/>
-      <stop offset="60%"  stop-color="#f59e0b"/>
-      <stop offset="100%" stop-color="#b45309"/>
-    </radialGradient>
-
-    <!-- Trunk -->
-    <linearGradient id="canopyTrunk" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%"   stop-color="#92400e"/>
-      <stop offset="100%" stop-color="#5c2e0a"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Rounded-square tile -->
-  <rect x="0" y="0" width="128" height="128" rx="26" ry="26" fill="url(#canopyTile)"/>
-
-  <!-- Tree group centered in tile -->
-  <g transform="translate(4,2)">
-    <!-- Trunk (short, slightly tapered) -->
-    <path d="M58 82 Q58 96 61 102 L63 102 Q66 96 66 82 Z" fill="url(#canopyTrunk)"/>
-
-    <!-- Canopy: four overlapping lobes creating a bushy crown.
-         Order matters for overlap; back-to-front. -->
-    <!-- back lower-left -->
-    <circle cx="42" cy="62" r="22" fill="url(#canopyLeaf)"/>
-    <!-- back lower-right -->
-    <circle cx="82" cy="62" r="22" fill="url(#canopyLeaf)"/>
-    <!-- upper-left -->
-    <circle cx="50" cy="42" r="22" fill="url(#canopyLeaf)"/>
-    <!-- upper-right (slightly smaller, tucks against the sun) -->
-    <circle cx="78" cy="38" r="18" fill="url(#canopyLeaf)"/>
-  </g>
-
-  <!-- Gold sun, upper right -->
-  <circle cx="100" cy="28" r="7.5" fill="url(#canopySun)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Canopy">
+  <rect width="128" height="128" rx="32" fill="#073F35"/>
+  <rect x="1" y="1" width="126" height="126" rx="31" fill="none" stroke="#8CEAC0" stroke-opacity=".25" stroke-width="2"/>
+  <circle cx="64" cy="30" r="12" fill="#FFCF69"/>
+  <path fill="#BAF5CB" d="M59 72C36 72 21 57 21 33C45 33 59 48 59 72Z"/>
+  <path fill="#61DFAB" d="M69 72C69 48 83 33 107 33C107 57 92 72 69 72Z"/>
+  <path fill="#32BE91" d="M21 67C42 66 58 76 64 91C70 76 86 66 107 67C104 83 91 95 71 97V110H57V97C37 95 24 83 21 67Z"/>
 </svg>

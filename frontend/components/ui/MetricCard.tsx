@@ -30,7 +30,7 @@ export function MetricCard({ label, value, delta, hint, icon: Icon, href, classN
       {Icon && (
         <Icon className="absolute right-4 top-4 h-4 w-4 text-ink-subtle sm:right-5 sm:top-5" aria-hidden="true" />
       )}
-      <p className={cn("text-xs font-medium uppercase tracking-wide text-ink-subtle", Icon && "pr-6")}>{label}</p>
+      <p className={cn("text-[13px] font-medium leading-5 text-ink-muted", Icon && "pr-6")}>{label}</p>
       <div className="mt-2 text-2xl font-semibold tracking-tight text-ink">{value}</div>
       {(delta || hint) && (
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
@@ -46,7 +46,7 @@ export function MetricCard({ label, value, delta, hint, icon: Icon, href, classN
     return (
       <Link
         href={href}
-        className={cn(base, "transition-colors hover:border-line-strong hover:bg-muted/40", className)}
+        className={cn(base, "transition-shadow hover:border-brand/40 hover:shadow-sm", className)}
       >
         {body}
       </Link>

@@ -173,7 +173,7 @@ export function UnderlineTabs({
             onClick={() => onTabChange(tab.value)}
             className={cn(
               "relative pb-3 text-sm font-medium transition-colors",
-              "focus:outline-none focus-visible:text-primary-600",
+              "focus:outline-none focus-visible:text-brand",
               isActive
                 ? "text-ink"
                 : "text-ink-muted hover:text-ink"
