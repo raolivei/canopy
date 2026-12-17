@@ -169,7 +169,7 @@ function AccountRow({ account, view, rate, showKind }: AccountRowProps) {
 
 export default function Accounts() {
   const router = useRouter();
-  const { view } = useCurrencyView();
+  const { view: selectedView } = useCurrencyView();
   const { pct } = useMoney();
   const [groupBy, setGroupBy] = useState<GroupBy>("type");
   const { data, isLoading, error } = useQuery({
@@ -178,8 +178,10 @@ export default function Accounts() {
   });
 
   const accounts = useMemo(() => data?.accounts ?? [], [data]);
-  const rate = data?.fx?.usd_cad_rate ?? null;
-  const displayCurrency = viewCurrency(view);
+  const rate = data?.fx?.source === "display_fallback_usdcad" ? null : data?.fx?.usd_cad_rate ?? null;
+  const displayCurrency = viewCurrency(selectedView);
+  const nativeOnly = selectedView.startsWith("COMBINED") && (!rate || rate <= 0);
+  const view = nativeOnly ? displayCurrency : selectedView;
   const totals = data ? totalsForView(data, view) : undefined;
   const utilization = useMemo(() => cardUtilization(accounts, view, rate), [accounts, view, rate]);
   const sections = useMemo(
@@ -206,7 +208,7 @@ export default function Accounts() {
       />
 
       {isLoading && (
-        <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mb-8 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <SkeletonMetricCard key={i} />
           ))}
@@ -219,8 +221,13 @@ export default function Accounts() {
         </div>
       )}
 
+      {data && nativeOnly && accounts.some((a) => a.currency !== displayCurrency) && (
+        <p role="status" className="mb-4 text-sm text-caution">
+          No exchange rate is available. Totals and card utilization include only {displayCurrency} accounts.
+        </p>
+      )}
       {totals && accounts.length > 0 && (
-        <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mb-8 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 lg:grid-cols-4">
           <MetricCard
             label="Cash"
             value={<Money value={totals.cash} currency={displayCurrency} />}

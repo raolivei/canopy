@@ -51,7 +51,6 @@ from backend.db.models.transaction import Transaction as TransactionModel
 from backend.db.session import DbSession
 from backend.models.transaction import Transaction
 from backend.services import fx as fx_service
-from backend.services.fx import DISPLAY_FALLBACK_USDCAD
 from backend.services.monarch.parser import AccountClass, classify_monarch_account_label
 
 router = APIRouter(prefix="/v1/accounts", tags=["accounts"])
@@ -435,15 +434,18 @@ def _combine_totals(
 ) -> dict[str, CombinedTotals]:
     """Convert per-currency buckets into Combined CAD and Combined USD.
 
-    When ``usd_cad_rate`` is missing (no BoC row yet), use
-    ``DISPLAY_FALLBACK_USDCAD`` so combined totals are not all zeros; the
-    API still marks FX metadata stale when a fallback was used.
+    Without a valid rate, include only the reporting currency's native
+    bucket. The response exposes a null rate so clients can explain the gap.
     """
     cad_bucket = per_ccy.get("CAD") or CurrencyTotals(cash=0.0, debt=0.0, net=0.0)
     usd_bucket = per_ccy.get("USD") or CurrencyTotals(cash=0.0, debt=0.0, net=0.0)
 
-    effective = usd_cad_rate if usd_cad_rate is not None and usd_cad_rate != 0 else DISPLAY_FALLBACK_USDCAD
-    rate_f = float(effective)
+    if usd_cad_rate is None or usd_cad_rate <= 0:
+        return {
+            ccy: CombinedTotals(**bucket.model_dump(), currency=ccy)
+            for ccy, bucket in (("CAD", cad_bucket), ("USD", usd_bucket))
+        }
+    rate_f = float(usd_cad_rate)
 
     # USD -> CAD multiplies; CAD -> USD divides.
     usd_in_cad_cash = usd_bucket.cash * rate_f
@@ -564,7 +566,8 @@ async def list_accounts(db: DbSession) -> AccountsResponse:
     latest_rate = fx_service.ensure_latest_rate_cached(db)
     db.commit()
     rate_value = latest_rate.rate if latest_rate is not None else None
-    used_rate_fallback = rate_value is None
+    if rate_value is not None and rate_value <= 0:
+        rate_value = None
 
     totals_by_currency = _roll_up_by_currency(accounts)
     totals_combined = _combine_totals(totals_by_currency, rate_value)
@@ -576,16 +579,11 @@ async def list_accounts(db: DbSession) -> AccountsResponse:
         net_cash=cad_bucket.net,
     )
 
-    display_rate = rate_value if rate_value is not None else DISPLAY_FALLBACK_USDCAD
     fx_info = FxInfo(
-        usd_cad_rate=float(display_rate),
-        as_of_date=(latest_rate.as_of_date.isoformat() if latest_rate is not None else None),
-        source=(
-            "display_fallback_usdcad"
-            if used_rate_fallback
-            else (latest_rate.source if latest_rate is not None else None)
-        ),
-        is_stale=used_rate_fallback or (fx_service.is_stale(latest_rate) if latest_rate is not None else True),
+        usd_cad_rate=_float(rate_value),
+        as_of_date=latest_rate.as_of_date.isoformat() if rate_value is not None else None,
+        source=latest_rate.source if rate_value is not None else None,
+        is_stale=rate_value is None or fx_service.is_stale(latest_rate),
     )
 
     return AccountsResponse(

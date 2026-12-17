@@ -173,6 +173,13 @@ describe("Accounts page", () => {
     expect(within(row(/Example USD card/)).getByText("Not in the CAD view")).toBeInTheDocument();
   });
 
+  it("shows native balances only when the exchange rate is unavailable", async () => {
+    renderPage({ ...response, fx: { usd_cad_rate: null, source: null, as_of_date: null, is_stale: true } });
+    expect(await screen.findByText(/No exchange rate is available/)).toBeInTheDocument();
+    expect(within(row(/Example USD card/)).getByText("Not in the CAD view")).toBeInTheDocument();
+    expect(within(screen.getByText("Card utilization").parentElement as HTMLElement).getByText("16%")).toBeInTheDocument();
+  });
+
   it("groups by institution on request", async () => {
     renderPage();
     await screen.findByRole("region", { name: "Cash" });
