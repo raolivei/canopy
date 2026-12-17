@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { ChevronsLeft, ChevronsRight, Eye, EyeOff, Moon, Search, Sun } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Eye, EyeOff, MessageCircle, Moon, Search, Sun } from "lucide-react";
 
 import { cn } from "@/utils/cn";
 import { usePrivacyMode } from "@/hooks/usePrivacyMode";
@@ -20,13 +20,14 @@ import { WorkspaceSwitch } from "./WorkspaceSwitch";
 interface SidebarProps {
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  onAssistantOpen?: () => void;
   onCommandPaletteOpen?: () => void;
 }
 
 const footerButton =
   "flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium text-ink-muted transition-colors hover:bg-muted hover:text-ink";
 
-export default function Sidebar({ collapsed = false, onToggleCollapsed, onCommandPaletteOpen }: SidebarProps) {
+export default function Sidebar({ collapsed = false, onToggleCollapsed, onCommandPaletteOpen, onAssistantOpen }: SidebarProps) {
   const router = useRouter();
   const { privacyMode, togglePrivacyMode, hydrated: privacyHydrated } = usePrivacyMode();
   const { resolvedTheme, toggleTheme, hydrated: themeHydrated } = useTheme();
@@ -157,6 +158,17 @@ export default function Sidebar({ collapsed = false, onToggleCollapsed, onComman
 
       {/* Preferences */}
       <div className="space-y-0.5 border-t border-line px-3 py-3">
+        {onAssistantOpen && (
+          <button
+            type="button"
+            onClick={onAssistantOpen}
+            title="Ask Canopy"
+            className={cn(footerButton, "text-brand", collapsed && "justify-center")}
+          >
+            <MessageCircle className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            <span className={cn(collapsed && "sr-only")}>Ask Canopy</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={togglePrivacyMode}

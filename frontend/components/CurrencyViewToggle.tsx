@@ -52,7 +52,7 @@ export function CurrencyViewToggle({
       <div
         role="group"
         aria-label="Currency view"
-        className="inline-flex flex-wrap rounded-lg bg-muted p-0.5"
+        className="grid w-full grid-cols-2 rounded-lg bg-muted p-0.5 sm:inline-flex sm:w-auto sm:flex-wrap"
       >
         {OPTIONS.map((opt) => {
           const active = hydrated && view === opt.value;
@@ -64,7 +64,7 @@ export function CurrencyViewToggle({
               title={opt.description}
               aria-pressed={active}
               className={cn(
-                "px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
+                "min-h-9 px-3 py-1.5 text-xs font-medium rounded-md transition-colors",
                 "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand",
                 active ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
               )}

@@ -23,7 +23,7 @@ export function PageHero({ label, value, delta, hint, actions, children, classNa
   return (
     <section className={cn("rounded-xl border border-line bg-surface bg-gradient-to-br from-brand-soft/50 via-surface to-surface p-4 shadow-sm sm:p-6", className)}>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-[1_1_19rem]">
           <p className="text-sm font-semibold text-brand-strong">{label}</p>
           <div className="mt-1 text-[clamp(1.75rem,8vw,2.25rem)] font-semibold leading-tight tracking-[-0.04em] text-ink [overflow-wrap:anywhere] sm:text-[2.75rem]">{value}</div>
           {(delta || hint) && (

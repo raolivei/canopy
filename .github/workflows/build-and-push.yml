@@ -80,9 +80,8 @@ jobs:
     with:
       image-name: canopy-frontend
       context: ./frontend
-      # GitHub-hosted runners have more reliable npm registry access than
-      # self-hosted Pi runners (EAI_AGAIN / file-descriptor exhaustion).
-      runs-on: ubuntu-latest
+      # Use native ARM64 for npm and Next.js, as for the API image.
+      runs-on: ubuntu-24.04-arm
       push: ${{ github.event_name != 'pull_request' }}
       create-git-tag: false
     secrets:

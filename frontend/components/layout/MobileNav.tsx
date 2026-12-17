@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { Eye, EyeOff, Menu, Moon, Sun, X } from "lucide-react";
+import { Eye, EyeOff, Menu, MessageCircle, Moon, Sun, X } from "lucide-react";
 
 import { cn } from "@/utils/cn";
 import { usePrivacyMode } from "@/hooks/usePrivacyMode";
@@ -10,7 +10,7 @@ import { useWorkspace, workspaceForPath, workspaceHome, type Workspace } from "@
 import { mobileMoreSectionsFor, mobilePrimaryFor, navItemIsActive } from "./navigation";
 import { WorkspaceSwitch } from "./WorkspaceSwitch";
 
-export default function MobileNav() {
+export default function MobileNav({ onAssistantOpen }: { onAssistantOpen?: () => void }) {
   const router = useRouter();
   const { workspace, setWorkspace } = useWorkspace();
   const { privacyMode, togglePrivacyMode } = usePrivacyMode();
@@ -80,6 +80,18 @@ export default function MobileNav() {
 
             <WorkspaceSwitch workspace={workspace} onChange={changeWorkspace} className="mb-4" />
 
+            {onAssistantOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onAssistantOpen();
+                }}
+                className="mb-4 flex min-h-11 w-full items-center gap-2 rounded-lg bg-brand-soft px-3 text-sm font-semibold text-brand-strong"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" /> Ask Canopy
+              </button>
+            )}
             {moreSections.map((section) => (
               <div key={section.title ?? "pages"} className="mb-4">
                 {section.title && (

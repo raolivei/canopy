@@ -23,6 +23,7 @@ export default function PageLayout({
   className,
   fullWidth = false,
 }: PageLayoutProps) {
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
@@ -87,6 +88,7 @@ export default function PageLayout({
             collapsed={isSidebarCollapsed}
             onToggleCollapsed={toggleSidebar}
             onCommandPaletteOpen={handleCommandPaletteOpen}
+            onAssistantOpen={() => setAssistantOpen(true)}
           />
         </div>
 
@@ -111,7 +113,7 @@ export default function PageLayout({
         </main>
 
         {/* Mobile Navigation */}
-        <MobileNav />
+        <MobileNav onAssistantOpen={() => setAssistantOpen(true)} />
 
         {/* Command Palette */}
         <CommandPalette
@@ -120,7 +122,7 @@ export default function PageLayout({
         />
 
         {/* Floating AI Assistant */}
-        <FloatingAssistant />
+        <FloatingAssistant isOpen={assistantOpen} setIsOpen={setAssistantOpen} />
       </div>
     </>
   );

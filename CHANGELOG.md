@@ -35,6 +35,8 @@ Pre-release **0.x**; **1.0.0** when feature-complete.
 - Releases are cut by tag: merging to `main` no longer builds images; a `vX.Y.Z` tag matching `VERSION` builds both images once, and pull-request builds no longer push - #156
 - CHANGELOG: Simplified to Keep a Changelog standard (74% reduction)
 - Ruff config inlined in backend/pyproject.toml (shared extend path did not exist); mechanical lint and format fixes across the backend - #108
+- Build the frontend image on native hosted ARM64 so Next.js does not compile under CPU emulation.
+- Moved Ask Canopy to the sidebar and mobile More menu so it no longer covers amounts or controls.
 - Refreshed the Canopy tree and sun mark, app icons, wordmarks and social preview. Improved navigation, chart contrast, dark mode and financial typography.
 - Frontend design foundation: light/dark colour tokens shared by pages and charts; theme choice (light, dark or system) kept across reloads without a flash; self-hosted Inter; one API client and one money format (`<Money>`: privacy-masked, tabular figures, "—" instead of $0.00 for missing values); grouped navigation shared by the sidebar, a mobile "More" sheet and the command palette; shared `MetricCard` and `PageHero`; buttons, inputs, selects, tables, tabs, badges and toasts use the tokens; Tailwind's standard breakpoints are back (`sm` was 375px, so phones got desktop layouts); dialogs move focus in, keep Tab inside and return focus on close, and deleting a transaction shows what will be removed - #156, #50, #53
 
