@@ -30,6 +30,7 @@ Pre-release **0.x**; **1.0.0** when feature-complete.
 - Auto-label workflow: Labels PRs by title/files + concurrency cancellation
 
 ### Changed
+- The API image and version checks run on GitHub-hosted runners so a cluster outage cannot block releases.
 - Release builds reject malformed versions and pre-release tags that the Flux production policy cannot deploy.
 - Releases are cut by tag: merging to `main` no longer builds images; a `vX.Y.Z` tag matching `VERSION` builds both images once, and pull-request builds no longer push - #156
 - CHANGELOG: Simplified to Keep a Changelog standard (74% reduction)

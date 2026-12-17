@@ -12,3 +12,5 @@ jobs:
   version-check:
     name: VERSION Check
     uses: raolivei/github-workflows/.github/workflows/version-check.yml@main
+    with:
+      runs-on: ubuntu-latest
