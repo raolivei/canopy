@@ -12,6 +12,11 @@ Responsibilities:
   :class:`LiabilityBalanceHistory`).
 - Every ingested row is hashed into :class:`ImportedEvent` so re-importing
   the same file is a no-op.
+- Investment-account rows also become trade ledger events (#155): buys and
+  sells with their fees and real currency, dividends, in-kind transfers,
+  contributions, withdrawals and fees. The ledger is keyed by the same row
+  hash and filled even for rows already imported as transactions, so
+  re-importing old statements backfills it.
 """
 
 from __future__ import annotations
@@ -39,6 +44,8 @@ from backend.services.canonical_hash import (
     entity_key_for_asset,
     entity_key_for_liability,
 )
+from backend.services.ledger.symbols import canonical_symbol
+from backend.services.ledger.writer import LedgerConflict, LedgerWriter
 from backend.services.wealthsimple.description_parser import (
     parse_buy,
     parse_direct_deposit,
@@ -81,6 +88,7 @@ class FileReport:
     rows_imported: int = 0
     rows_duplicate: int = 0
     rows_unknown: int = 0
+    ledger_events_added: int = 0
     by_kind: dict[str, int] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     skipped: bool = False
@@ -107,6 +115,8 @@ class ImportSummary:
     account_snapshots_added: int = 0
     liability_snapshots_added: int = 0
     duplicates_skipped: int = 0
+    ledger_events_added: int = 0
+    ledger_accounts_created: list[str] = field(default_factory=list)
 
     def total_imported(self) -> int:
         return sum(f.rows_imported for f in self.files)
@@ -126,6 +136,23 @@ _KIND_TO_ASSET_TYPE: dict[WsAccountKind, AssetType] = {
     WsAccountKind.CRYPTO: AssetType.CRYPTO,
     WsAccountKind.EMERGING: AssetType.OTHER,
 }
+
+
+# Ledger account types. Emerging is assumed taxable; the import says so, and
+# the type can be corrected on the account (PATCH /v1/ledger/accounts/{id}).
+_KIND_TO_LEDGER_ACCOUNT_TYPE: dict[WsAccountKind, str] = {
+    WsAccountKind.TFSA: "tfsa",
+    WsAccountKind.TFSA_LONG: "tfsa",
+    WsAccountKind.FHSA: "fhsa",
+    WsAccountKind.RRSP: "rrsp",
+    WsAccountKind.CRYPTO: "non_registered",
+    WsAccountKind.EMERGING: "non_registered",
+}
+_ASSUMED_ACCOUNT_TYPES = {WsAccountKind.EMERGING}
+
+_CASH_IN = {RowKind.CONTRIB, RowKind.DEPOSIT, RowKind.TRANSFER_IN}
+_CASH_OUT = {RowKind.WITHDRAW, RowKind.TRANSFER_OUT}
+_IN_KIND = {RowKind.SHARE_TRANSFER, RowKind.TRANSFER_IN, RowKind.TRANSFER_OUT}
 
 
 _KIND_TO_LIABILITY_TYPE: dict[WsAccountKind, LiabilityType] = {
@@ -204,6 +231,19 @@ _KIND_CATEGORY: dict[RowKind, str] = {
 }
 
 
+def _trade_currency(fx_rate: Decimal | None, row: ParsedRow) -> str:
+    """A CAD row with an FX rate is a US-listed security settled in CAD."""
+    return "USD" if fx_rate is not None and row.currency == "CAD" else row.currency
+
+
+def _account_suffix(meta: WsFileMeta) -> str | None:
+    """Last four characters of the account number, without the trailing currency code."""
+    number = meta.account_number or ""
+    if number.upper().endswith("CAD"):
+        number = number[:-3]
+    return number[-4:] or None
+
+
 # ---------------------------------------------------------------------------
 # Importer
 # ---------------------------------------------------------------------------
@@ -222,12 +262,15 @@ class WealthsimpleImporter:
         self.dry_run = dry_run
         self._event_cache: set[str] = set()
         self._canonical_cache: set[str] = set()
+        self.ledger = LedgerWriter(db, SOURCE)
 
     def ingest(self, files: Iterable[tuple[str, str]]) -> ImportSummary:
         summary = ImportSummary()
         for filename, content in files:
             report = self._ingest_file(filename, content, summary)
             summary.files.append(report)
+        summary.ledger_events_added = self.ledger.stats.added
+        summary.ledger_accounts_created = list(self.ledger.stats.accounts_created)
         return summary
 
     # ------------------------------------------------------------------
@@ -312,6 +355,24 @@ class WealthsimpleImporter:
         elif liability is not None:
             entity_key = entity_key_for_liability(liability.id)
 
+        ledger_account = None
+        if asset is not None and meta.account_kind in _KIND_TO_LEDGER_ACCOUNT_TYPE:
+            ledger_account = self.ledger.account(
+                label=f"Wealthsimple {meta.account_label}",
+                broker="wealthsimple",
+                account_type=_KIND_TO_LEDGER_ACCOUNT_TYPE[meta.account_kind],
+                asset_id=asset.id,
+                suffix=_account_suffix(meta),
+            )
+            if (
+                meta.account_kind in _ASSUMED_ACCOUNT_TYPES
+                and ledger_account.label in self.ledger.stats.accounts_created
+            ):
+                report.warnings.append(
+                    f"{ledger_account.label} was added to the trade ledger as a taxable account. If it is registered, "
+                    "change its type so it stays out of the tax pool."
+                )
+
         # Write rows
         for parsed in parsed_rows:
             hashed = _hash_event(
@@ -321,6 +382,8 @@ class WealthsimpleImporter:
                 amount=parsed.amount,
                 description=parsed.description,
             )
+            if ledger_account is not None:
+                self._write_ledger_row(ledger_account, meta, parsed, hashed, report)
             if hashed in self._event_cache or self._event_exists(hashed):
                 report.rows_duplicate += 1
                 summary.duplicates_skipped += 1
@@ -446,8 +509,25 @@ class WealthsimpleImporter:
         self.db.flush()
         return asset
 
-    def _upsert_ticker_asset(self, ticker: str, name: str, meta: WsFileMeta) -> Asset:
-        existing = self.db.execute(select(Asset).where(Asset.symbol == ticker)).scalar_one_or_none()
+    def _symbol(self, ticker: str, meta: WsFileMeta, currency: str | None) -> str:
+        """The canonical symbol of a statement ticker (``XEQT`` in CAD is ``XEQT.TO``).
+
+        ``currency`` is the trade currency when the row tells it (buys, sells,
+        dividends). Without it (in-kind transfers), the security already on
+        record wins, Canadian listing first; failing that, CAD is assumed.
+        """
+        crypto = meta.account_kind == WsAccountKind.CRYPTO
+        if currency is not None:
+            return canonical_symbol(ticker, currency=currency, crypto=crypto)
+        candidates = [canonical_symbol(ticker, currency="CAD", crypto=crypto), ticker.strip().upper()]
+        for candidate in candidates:
+            if self.db.execute(select(Asset.id).where(Asset.symbol == candidate)).first() is not None:
+                return candidate
+        return candidates[0]
+
+    def _upsert_ticker_asset(self, ticker: str, name: str, meta: WsFileMeta, currency: str = "CAD") -> Asset:
+        symbol = self._symbol(ticker, meta, currency)
+        existing = self.db.execute(select(Asset).where(Asset.symbol == symbol)).scalar_one_or_none()
         if existing is not None:
             return existing
         asset_type = (
@@ -458,10 +538,10 @@ class WealthsimpleImporter:
             else AssetType.STOCK
         )
         asset = Asset(
-            symbol=ticker,
+            symbol=symbol,
             name=name or ticker,
             asset_type=asset_type,
-            currency="USD",  # best-effort default; we don't know listing currency
+            currency=currency,
             institution=INSTITUTION,
             sync_source=SOURCE,
         )
@@ -529,7 +609,9 @@ class WealthsimpleImporter:
         if row.kind == RowKind.BUY:
             info = parse_buy(row.description)
             if info is not None:
-                ticker_asset = self._upsert_ticker_asset(info.ticker, info.name, meta)
+                ticker_asset = self._upsert_ticker_asset(
+                    info.ticker, info.name, meta, _trade_currency(info.fx_rate, row)
+                )
                 lot = Lot(
                     asset_id=ticker_asset.id,
                     quantity=info.shares,
@@ -541,17 +623,18 @@ class WealthsimpleImporter:
                 self.db.add(lot)
                 self.db.flush()
                 summary.lots_added += 1
-                tx.ticker = info.ticker
+                tx.ticker = ticker_asset.symbol
                 tx.shares = info.shares
                 tx.price_per_share = info.price
         elif row.kind == RowKind.SELL:
             info = parse_sell(row.description)
             if info is not None:
-                tx.ticker = info.ticker
+                symbol = self._symbol(info.ticker, meta, _trade_currency(info.fx_rate, row))
+                tx.ticker = symbol
                 tx.shares = info.shares
                 tx.price_per_share = info.price
                 self._mark_lots_sold(
-                    ticker=info.ticker,
+                    ticker=symbol,
                     quantity=info.shares,
                     price=info.price,
                     sold_on=info.executed_at,
@@ -559,7 +642,9 @@ class WealthsimpleImporter:
         elif row.kind == RowKind.DIV:
             info = parse_div(row.description)
             if info is not None:
-                ticker_asset = self._upsert_ticker_asset(info.ticker, info.name, meta)
+                ticker_asset = self._upsert_ticker_asset(
+                    info.ticker, info.name, meta, _trade_currency(info.fx_rate, row)
+                )
                 div = Dividend(
                     asset_id=ticker_asset.id,
                     amount=row.amount,
@@ -569,16 +654,124 @@ class WealthsimpleImporter:
                 self.db.add(div)
                 self.db.flush()
                 summary.dividends_added += 1
-                tx.ticker = info.ticker
+                tx.ticker = ticker_asset.symbol
         elif row.kind == RowKind.SHARE_TRANSFER:
             info = parse_share_transfer(row.description)
             if info is not None:
-                tx.ticker = info.ticker
+                tx.ticker = self._symbol(info.ticker, meta, None)
                 tx.shares = info.shares
         elif row.kind == RowKind.DEPOSIT:
             dd = parse_direct_deposit(row.description)
             if dd is not None:
                 tx.merchant = dd.employer
+
+    def _write_ledger_row(self, account, meta: WsFileMeta, row: ParsedRow, ref: str, report: FileReport) -> None:
+        """Add the trade ledger event for one investment-account row, once."""
+        if self.ledger.exists(ref):
+            return
+        added_before = self.ledger.stats.added
+        try:
+            self._add_ledger_event(account, meta, row, ref, report)
+        except LedgerConflict as exc:
+            report.warnings.append(f"Not added to the trade ledger ({row.occurred_on.isoformat()}): {exc}")
+        report.ledger_events_added += self.ledger.stats.added - added_before
+
+    def _add_ledger_event(self, account, meta: WsFileMeta, row: ParsedRow, ref: str, report: FileReport) -> None:
+        kind = row.kind
+        security_type = AssetType.CRYPTO if meta.account_kind == WsAccountKind.CRYPTO else AssetType.STOCK
+        cash = abs(row.amount)
+
+        if kind in (RowKind.BUY, RowKind.SELL):
+            info = parse_buy(row.description) if kind == RowKind.BUY else parse_sell(row.description)
+            if info is None:
+                report.warnings.append(
+                    f"{kind.value.upper()} on {row.occurred_on.isoformat()} wasn't understood, so it is not in the "
+                    "trade ledger. Add it with the trade CSV."
+                )
+                return
+            # A CAD row with an FX rate is a US-listed trade settled in CAD: the
+            # price is in USD and the CAD paid includes the conversion.
+            currency = _trade_currency(info.fx_rate, row)
+            converted = currency != row.currency
+            fx_rate = info.fx_rate if converted else None
+            settled = cash / info.fx_rate if converted else cash
+            gross = info.shares * info.price
+            fees = settled - gross if kind == RowKind.BUY else gross - settled
+            security = self.ledger.security(
+                self._symbol(info.ticker, meta, currency), currency=currency, asset_type=security_type, name=info.name
+            )
+            self.ledger.add(
+                source_ref=ref,
+                account=account,
+                type=kind.value.upper(),
+                on=info.executed_at,
+                settlement_date=row.occurred_on,
+                asset=security,
+                quantity=info.shares,
+                price=info.price,
+                fees=max(fees, Decimal(0)),
+                currency=currency,
+                fx_rate=fx_rate,
+            )
+            return
+
+        if kind == RowKind.DIV:
+            info = parse_div(row.description)
+            if info is None or cash == 0:
+                return
+            currency = _trade_currency(info.fx_rate, row)
+            symbol = self._symbol(info.ticker, meta, currency)
+            existing = self.db.execute(select(Asset).where(Asset.symbol == symbol)).scalar_one_or_none()
+            if existing is None:
+                existing = self.ledger.security(symbol, currency=currency, asset_type=security_type, name=info.name)
+            self.ledger.add(
+                source_ref=ref,
+                account=account,
+                type="DIV",
+                on=row.occurred_on,
+                asset=existing,
+                amount=cash,
+                currency=row.currency,
+            )
+            return
+
+        if kind in _IN_KIND:
+            info = parse_share_transfer(row.description)
+            if info is not None:
+                symbol = self._symbol(info.ticker, meta, None)
+                security = self.db.execute(select(Asset).where(Asset.symbol == symbol)).scalar_one_or_none()
+                if security is None:
+                    security = self.ledger.security(
+                        symbol, currency=row.currency, asset_type=security_type, name=info.name
+                    )
+                # Both legs of a move between Wealthsimple accounts carry the same
+                # security, units and date, so they pair on this id.
+                transfer_id = f"ws:{symbol}:{info.shares.normalize():f}:{row.occurred_on.isoformat()}"
+                self.ledger.add(
+                    source_ref=ref,
+                    account=account,
+                    type="TRANSFER_IN" if info.incoming else "TRANSFER_OUT",
+                    on=row.occurred_on,
+                    asset=security,
+                    quantity=info.shares,
+                    currency=(security.currency or "CAD").upper(),
+                    transfer_id=transfer_id,
+                )
+                return
+
+        if cash == 0:
+            return
+        if kind in _CASH_IN and row.amount > 0:
+            type_ = "DEPOSIT"
+        elif (kind in _CASH_OUT or kind == RowKind.SHARE_TRANSFER) and row.amount < 0:
+            type_ = "WITHDRAW"
+        elif kind == RowKind.FEE and row.amount < 0:
+            type_ = "FEE"
+        else:
+            return  # interest, withholding tax, giveaways: cash only, outside the ledger
+        self.ledger.add(
+            source_ref=ref, account=account, type=type_, on=row.occurred_on, amount=cash, currency=row.currency
+        )
 
     def _write_debt_row(
         self,

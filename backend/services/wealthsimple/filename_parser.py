@@ -2,18 +2,18 @@
 
 Wealthsimple emits one CSV per account per statement period. The filename
 encodes the account label, a Wealthsimple account number, and the statement
-period-start date. Example filenames seen in the wild:
+period-start date. Synthetic example filenames:
 
-- ``Chequing-monthly-statement-transactions-WK15SYK37CAD-2025-12-01.csv``
+- ``Chequing-monthly-statement-transactions-TEST000011CAD-2025-12-01.csv``
 - ``credit-card-statement-transactions-2025-12-01.csv``
-- ``Crypto-monthly-statement-transactions-H68611617CAD-2026-03-01.csv``
-- ``Direct Indexing-monthly-statement-transactions-WZ0BM4C09CAD-2026-03-01.csv``
-- ``Emerging 🇮🇳🇯🇵🇧🇷-monthly-statement-transactions-HQ7P9HR40CAD-2026-03-01.csv``
-- ``FHSA-monthly-statement-transactions-WK2F1TR60CAD-2026-03-01.csv``
-- ``Portfolio line of credit-monthly-statement-transactions-HQB2DBL08CAD-2026-03-01.csv``
-- ``Retirement ⛱️-monthly-statement-transactions-W88119545CAD-2025-12-01.csv``
-- ``TFSA Long-monthly-statement-transactions-W880772K2CAD-2025-12-01.csv``
-- ``TFSA-monthly-statement-transactions-HQB2DBYK0CAD-2026-03-01.csv``
+- ``Crypto-monthly-statement-transactions-TEST000001CAD-2026-03-01.csv``
+- ``Direct Indexing-monthly-statement-transactions-TEST000013CAD-2026-03-01.csv``
+- ``Emerging 🇮🇳🇯🇵🇧🇷-monthly-statement-transactions-TEST000002CAD-2026-03-01.csv``
+- ``FHSA-monthly-statement-transactions-TEST000012CAD-2026-03-01.csv``
+- ``Portfolio line of credit-monthly-statement-transactions-TEST000003CAD-2026-03-01.csv``
+- ``Retirement ⛱️-monthly-statement-transactions-TEST000010CAD-2025-12-01.csv``
+- ``TFSA Long-monthly-statement-transactions-TEST000009CAD-2025-12-01.csv``
+- ``TFSA-monthly-statement-transactions-TEST000004CAD-2026-03-01.csv``
 
 This module is Unicode-safe (labels contain emoji).
 """
@@ -170,7 +170,7 @@ def parse_filename(filename: str) -> WsFileMeta:
 def _label_from_stem(stem: str, prefix: str) -> str:
     """Return the human-facing account label.
 
-    For a stem like ``Retirement ⛱️-monthly-statement-transactions-W88119545CAD-2025-12-01``
+    For a stem like ``Retirement ⛱️-monthly-statement-transactions-TEST000010CAD-2025-12-01``
     with prefix ``Retirement ``, this returns ``Retirement ⛱️``.
     For ``credit-card-statement-transactions-2025-12-01`` the prefix is
     ``credit-card-statement-`` and the label we expose is ``Credit Card``.

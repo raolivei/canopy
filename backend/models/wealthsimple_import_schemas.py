@@ -22,6 +22,7 @@ class WsFileClassification(BaseModel):
     rows_imported: int = 0
     rows_duplicate: int = 0
     rows_unknown: int = 0
+    ledger_events_added: int = 0
     by_kind: dict[str, int] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
 
@@ -43,6 +44,8 @@ class WsCommitResponse(BaseModel):
     account_snapshots_added: int
     liability_snapshots_added: int
     duplicates_skipped: int
+    ledger_events_added: int = 0
+    ledger_accounts_created: list[str] = Field(default_factory=list)
 
 
 class WsSubBalance(BaseModel):

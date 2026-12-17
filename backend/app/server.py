@@ -21,6 +21,7 @@ from backend.api import (
     monarch_import,
     portfolio,
     portfolio_reviews,
+    positions,
     transactions,
     wealthsimple_import,
 )
@@ -48,6 +49,7 @@ ROUTERS = [
     budgets.router,
     exchange.router,
     ledger.router,
+    positions.router,
 ]
 
 

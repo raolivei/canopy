@@ -59,6 +59,7 @@ def _report_to_schema(r: FileReport) -> WsFileClassification:
         rows_imported=r.rows_imported,
         rows_duplicate=r.rows_duplicate,
         rows_unknown=r.rows_unknown,
+        ledger_events_added=r.ledger_events_added,
         by_kind=r.by_kind,
         warnings=r.warnings,
     )
@@ -133,6 +134,8 @@ async def commit_import(
         account_snapshots_added=summary.account_snapshots_added,
         liability_snapshots_added=summary.liability_snapshots_added,
         duplicates_skipped=summary.duplicates_skipped,
+        ledger_events_added=summary.ledger_events_added,
+        ledger_accounts_created=summary.ledger_accounts_created,
     )
 
 

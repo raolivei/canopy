@@ -14,10 +14,10 @@ from backend.services.wealthsimple.filename_parser import (
 
 CASES: list[tuple[str, WsAccountKind, AccountClass, str | None]] = [
     (
-        "Chequing-monthly-statement-transactions-WK15SYK37CAD-2025-12-01.csv",
+        "Chequing-monthly-statement-transactions-TEST000011CAD-2025-12-01.csv",
         WsAccountKind.CHEQUING,
         AccountClass.CASH,
-        "WK15SYK37CAD",
+        "TEST000011CAD",
     ),
     (
         "credit-card-statement-transactions-2025-12-01.csv",
@@ -26,53 +26,53 @@ CASES: list[tuple[str, WsAccountKind, AccountClass, str | None]] = [
         None,
     ),
     (
-        "Crypto-monthly-statement-transactions-H68611617CAD-2026-03-01.csv",
+        "Crypto-monthly-statement-transactions-TEST000001CAD-2026-03-01.csv",
         WsAccountKind.CRYPTO,
         AccountClass.INVESTMENT,
-        "H68611617CAD",
+        "TEST000001CAD",
     ),
     (
-        "Direct Indexing-monthly-statement-transactions-WZ0BM4C09CAD-2026-03-01.csv",
+        "Direct Indexing-monthly-statement-transactions-TEST000013CAD-2026-03-01.csv",
         WsAccountKind.DIRECT_INDEXING,
         AccountClass.SKIP,
-        "WZ0BM4C09CAD",
+        "TEST000013CAD",
     ),
     (
         "Emerging \U0001f1ee\U0001f1f3\U0001f1ef\U0001f1f5\U0001f1e7\U0001f1f7"
-        "-monthly-statement-transactions-HQ7P9HR40CAD-2026-03-01.csv",
+        "-monthly-statement-transactions-TEST000002CAD-2026-03-01.csv",
         WsAccountKind.EMERGING,
         AccountClass.INVESTMENT,
-        "HQ7P9HR40CAD",
+        "TEST000002CAD",
     ),
     (
-        "FHSA-monthly-statement-transactions-WK2F1TR60CAD-2026-03-01.csv",
+        "FHSA-monthly-statement-transactions-TEST000012CAD-2026-03-01.csv",
         WsAccountKind.FHSA,
         AccountClass.INVESTMENT,
-        "WK2F1TR60CAD",
+        "TEST000012CAD",
     ),
     (
-        "Portfolio line of credit-monthly-statement-transactions-HQB2DBL08CAD-2026-03-01.csv",
+        "Portfolio line of credit-monthly-statement-transactions-TEST000003CAD-2026-03-01.csv",
         WsAccountKind.LINE_OF_CREDIT,
         AccountClass.DEBT,
-        "HQB2DBL08CAD",
+        "TEST000003CAD",
     ),
     (
-        "Retirement \u26f1\ufe0f-monthly-statement-transactions-W88119545CAD-2025-12-01.csv",
+        "Retirement \u26f1\ufe0f-monthly-statement-transactions-TEST000010CAD-2025-12-01.csv",
         WsAccountKind.RRSP,
         AccountClass.INVESTMENT,
-        "W88119545CAD",
+        "TEST000010CAD",
     ),
     (
-        "TFSA Long-monthly-statement-transactions-W880772K2CAD-2025-12-01.csv",
+        "TFSA Long-monthly-statement-transactions-TEST000009CAD-2025-12-01.csv",
         WsAccountKind.TFSA_LONG,
         AccountClass.INVESTMENT,
-        "W880772K2CAD",
+        "TEST000009CAD",
     ),
     (
-        "TFSA-monthly-statement-transactions-HQB2DBYK0CAD-2026-03-01.csv",
+        "TFSA-monthly-statement-transactions-TEST000004CAD-2026-03-01.csv",
         WsAccountKind.TFSA,
         AccountClass.INVESTMENT,
-        "HQB2DBYK0CAD",
+        "TEST000004CAD",
     ),
 ]
 
@@ -93,7 +93,7 @@ def test_parse_filename_classifies_correctly(
 
 
 def test_direct_indexing_is_marked_skip() -> None:
-    meta = parse_filename("Direct Indexing-monthly-statement-transactions-WZ0BM4C09CAD-2026-03-01.csv")
+    meta = parse_filename("Direct Indexing-monthly-statement-transactions-TEST000013CAD-2026-03-01.csv")
     assert meta.is_skipped
     assert meta.skip_reason is not None
     assert "Direct Indexing" in meta.skip_reason
@@ -107,6 +107,6 @@ def test_unknown_filename_is_skipped() -> None:
 
 
 def test_path_prefix_is_stripped() -> None:
-    meta = parse_filename("/tmp/uploads/TFSA-monthly-statement-transactions-HQB2DBYK0CAD-2026-03-01.csv")
+    meta = parse_filename("/tmp/uploads/TFSA-monthly-statement-transactions-TEST000004CAD-2026-03-01.csv")
     assert meta.account_kind is WsAccountKind.TFSA
     assert meta.filename.startswith("TFSA-")
