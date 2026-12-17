@@ -77,21 +77,17 @@ def test_combine_totals_converts_usd_into_cad_and_vice_versa() -> None:
     assert combined["USD"].net == (100.0 + 1000.0 / 1.40) - 50.0
 
 
-def test_combine_totals_with_missing_rate_uses_display_fallback() -> None:
-    """When no BoC rate is cached, combined totals use ``DISPLAY_FALLBACK_USDCAD``."""
-    from backend.services.fx import DISPLAY_FALLBACK_USDCAD
-
-    accounts = [
-        _acc(id="asset:1", kind="checking", balance=1000.0, currency="CAD"),
-        _acc(id="asset:2", kind="cash", balance=100.0, currency="USD"),
-    ]
-    per_ccy = _roll_up_by_currency(accounts)
-
-    combined = _combine_totals(per_ccy, None)
-    r = float(DISPLAY_FALLBACK_USDCAD)
-
-    assert combined["CAD"].cash == 1000.0 + 100.0 * r
-    assert combined["USD"].cash == 100.0 + 1000.0 / r
+def test_missing_fx_does_not_invent_a_conversion() -> None:
+    per_ccy = _roll_up_by_currency(
+        [
+            _acc(id="asset:1", kind="cash", balance=1000.0, currency="CAD"),
+            _acc(id="asset:2", kind="cash", balance=100.0, currency="USD"),
+        ]
+    )
+    for rate in (None, Decimal(0), Decimal(-1)):
+        combined = _combine_totals(per_ccy, rate)
+        assert combined["CAD"].cash == 1000.0
+        assert combined["USD"].cash == 100.0
 
 
 def test_combine_totals_is_symmetric_when_only_one_currency_is_present() -> None:

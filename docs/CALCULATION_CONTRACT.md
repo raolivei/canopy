@@ -70,6 +70,35 @@ everywhere.
   on the exchange date, or the latest one in the 10 days before it. Other
   pairs report no benchmark. There is no fallback rate.
 
+## Accounts and balances
+
+Implementation: `backend/api/accounts.py` (`/v1/accounts`).
+
+- A liability's balance is the amount owed, so it is positive. A negative card
+  balance is a credit balance: the card was overpaid. Net cash is cash minus
+  the amounts owed.
+- `balance_as_of` is the date the balance shown was true:
+  - cash accounts: the `account_balance_history` row, in the account's own
+    currency, that supplied the balance;
+  - cards, lines of credit and loans: the newest `liability_balance_history`
+    snapshot, but only when it holds the balance shown;
+  - manual entries and live syncs (Wise): when the balance was written.
+
+  Anything else has no known date. `updated_at` (from `balance_updated_at`) is
+  the import time and is never used as the as-of date.
+- Freshness is `stale` when `balance_as_of` is more than 45 days old (statements
+  are monthly), `unknown` without a date, and `current` otherwise.
+- Utilization is `max(balance, 0) / credit_limit`, defined only when the limit
+  is above zero. It is not capped: 1.1 means 10 % over the limit. Available
+  credit is `credit_limit - balance`, from the same balance.
+- A total utilization adds the balances and limits of the cards that have a
+  limit, inside the selected currency view. Combined views convert both with
+  the same USDCAD rate as the other totals.
+- Liability history rows have no currency column; they are in the liability's
+  currency.
+- An account's transactions are the rows whose `account` equals the account's
+  name exactly.
+
 ## Known limitations
 
 - No refund, hidden, pending or split markers in the transaction model; every
@@ -78,6 +107,9 @@ everywhere.
   converted with provenance when a rate exists, otherwise reported as
   unconverted.
 - Quarterly budget periods are not modelled yet (#116).
+- Transactions link to accounts by name. The Wealthsimple importer renames an
+  account when its statement label changes, so older transactions under the
+  previous name stop matching it (#120).
 
 ## Tests that define the contract
 
@@ -86,3 +118,7 @@ Jan 31 → Feb, leap February and Dec → Jan; `months_back` and clamping;
 classification by type; CAD-only, CAD+USD with and without a rate;
 last-day-of-month inclusion; transfer exclusion; per-currency separation;
 category grouping.
+
+`backend/tests/test_accounts_api.py`: balance dates for each source, the
+freshness boundary, utilization when overpaid, over the limit and without a
+limit, account history, and transactions matched on the exact account name.
