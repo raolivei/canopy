@@ -212,6 +212,8 @@ existing Wallet epics and a Tax epic when publishing the implementation backlog.
 Use small releasable changes with feature flags where useful, preserving existing
 Wallet routes. Avoid a year-long divergent branch. Reuse image publishing and Flux
 automation; any new Eldertree hostname requires the workspace routing playbook.
+Small PRs merge to `main` freely, but they ship in batches: merges build no images,
+and one `vX.Y.Z` tag per release builds and deploys (CLAUDE.md, "Releasing").
 Show each UI increment locally with synthetic data before PRs. Test migrations on
 PostgreSQL, not only SQLite, and verify ARM OCR/model resource use before promising
 interactive performance. No time estimate is a delivery guarantee before these spikes.
