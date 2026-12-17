@@ -170,3 +170,41 @@ def test_sync_endpoint(client, db, monkeypatch) -> None:
         "configured": True,
         "excluded_portfolios": ["old app"],
     }
+
+
+def test_incomplete_responses_are_not_a_successful_empty_sync():
+    client = CoinStatsClient(api_key=KEY, http_get=lambda *_: {"message": "error"})
+    assert KEY not in repr(client)
+    with pytest.raises(CoinStatsError, match="Unexpected"):
+        client.portfolios()
+    client.http_get = lambda *_: {"result": COINS["p-ex-0001"][:1] * 100}
+    with pytest.raises(CoinStatsError, match="pagination"):
+        client.holdings("test", max_pages=1)
+
+
+def test_ambiguous_portfolios_are_rejected_before_writes(db):
+    duplicate = {"result": [{"portfolioId": p, "portfolioName": "Default"} for p in ["a", "b"]]}
+    with pytest.raises(CoinStatsError, match="duplicate"):
+        sync_coinstats(db, CoinStatsClient(api_key=KEY, http_get=lambda *_: duplicate), on=date(2026, 1, 1))
+    assert not db.query(InvestmentAccount).count()
+
+
+def test_coin_cannot_be_valued_as_a_stock_with_the_same_symbol(db):
+    db.add(Asset(symbol="BTC", name="Example stock", asset_type=AssetType.STOCK, currency="USD"))
+    db.commit()
+    report = sync_coinstats(db, CoinStatsClient(api_key=KEY, http_get=FakeApi()), on=date(2026, 1, 1))
+    assert any("non-crypto" in warning for warning in report.warnings)
+    assert not db.query(TradeEvent).join(Asset).filter(Asset.symbol == "BTC").count()
+
+
+def test_invalid_children_cannot_turn_an_aggregate_into_a_leaf():
+    client = CoinStatsClient("test", http_get=lambda *_: {"result": [{"portfolioId": "p", "children": [None]}]})
+    with pytest.raises(CoinStatsError, match="hierarchy"):
+        client.portfolios()
+
+
+def test_invalid_coin_cannot_be_silently_dropped_from_the_portfolio():
+    rows = [{"count": 2, "coin": coin("BTC", "bitcoin")}, {"count": 1, "coin": {}}]
+    client = CoinStatsClient("test", http_get=lambda *_: {"result": rows})
+    with pytest.raises(CoinStatsError, match="partial"):
+        client.holdings("p")

@@ -26,7 +26,7 @@ from decimal import Decimal
 
 from backend.db.models.asset import Asset, AssetType
 from backend.db.models.trade_ledger import TradeEvent
-from backend.services.integrations.coinstats.client import CoinStatsClient
+from backend.services.integrations.coinstats.client import CoinStatsClient, CoinStatsError
 from backend.services.ledger.loader import CadRates, compute_ledger
 from backend.services.ledger.writer import LedgerConflict, LedgerWriter
 from sqlalchemy import select
@@ -63,6 +63,18 @@ def sync_coinstats(
     held: dict[tuple[str, str], Decimal] | None = None
 
     leaves = [leaf for portfolio in client.portfolios() for leaf in portfolio.leaves()]
+    # The ledger currently identifies these accounts by label. Refuse an
+    # ambiguous mapping before writing anything, even if labels are truncated.
+    labels: set[str] = set()
+    seen_ids: set[str] = set()
+    for leaf in leaves:
+        if leaf.name.lower() in exclude:
+            continue
+        label = f"CoinStats {leaf.name}"[:100].casefold()
+        if not leaf.portfolio_id or leaf.portfolio_id in seen_ids or label in labels:
+            raise CoinStatsError("Missing or duplicate CoinStats portfolio ID or name. Check the portfolio list.")
+        labels.add(label)
+        seen_ids.add(leaf.portfolio_id)
     for leaf in leaves:
         if leaf.name.lower() in exclude:
             report.excluded.append(leaf.name)
@@ -80,6 +92,9 @@ def sync_coinstats(
                 continue
             report.holdings_seen += 1
             existing = db.execute(select(Asset).where(Asset.symbol == h.symbol)).scalar_one_or_none()
+            if existing is not None and existing.asset_type != AssetType.CRYPTO:
+                report.warnings.append(f"{h.symbol} already identifies a non-crypto asset. The coin was skipped.")
+                continue
             currency = (existing.currency or "USD").upper() if existing is not None else "USD"
             price = h.average_buy_usd
             note = "Opening position from CoinStats, at its all-time average buy price"

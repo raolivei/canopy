@@ -75,11 +75,16 @@ def _usd(value: Any, *keys: str) -> Decimal | None:
 
 
 def parse_portfolio(item: dict) -> CoinStatsPortfolio:
+    children = item.get("children")
+    if children is None:
+        children = []
+    if not isinstance(children, list) or not all(isinstance(child, dict) for child in children):
+        raise CoinStatsError("Invalid CoinStats portfolio hierarchy.")
     return CoinStatsPortfolio(
-        portfolio_id=str(item.get("portfolioId") or ""),
+        portfolio_id=str(item.get("portfolioId") or "").strip(),
         name=str(item.get("portfolioName") or "").strip() or "Portfolio",
         type=str(item.get("portfolioType") or "other"),
-        children=tuple(parse_portfolio(c) for c in item.get("children") or [] if isinstance(c, dict)),
+        children=tuple(parse_portfolio(c) for c in children),
     )
 
 
@@ -104,7 +109,7 @@ def parse_holding(item: dict) -> CoinStatsHolding | None:
 
 @dataclass
 class CoinStatsClient:
-    api_key: str
+    api_key: str = field(repr=False)
     base_url: str = BASE_URL
     http_get: Callable[[str, dict, dict], Any] | None = None  # (url, params, headers) -> JSON, for tests
     calls: list[str] = field(default_factory=list)
@@ -122,24 +127,36 @@ class CoinStatsClient:
             raise CoinStatsError(f"CoinStats {path}: {type(exc).__name__}") from None
         if response.status_code != 200:
             raise CoinStatsError(f"CoinStats {path}: HTTP {response.status_code}")
-        return response.json()
+        try:
+            return response.json()
+        except ValueError:
+            raise CoinStatsError("Invalid JSON from CoinStats.") from None
+
+    @staticmethod
+    def _items(data: Any) -> list[dict]:
+        items = data.get("result") if isinstance(data, dict) else None
+        if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+            raise CoinStatsError("Unexpected CoinStats response. No holdings were imported.")
+        return items
 
     def portfolios(self) -> list[CoinStatsPortfolio]:
         data = self._get("/v1/portfolio/list", {"includeChildren": "true"})
-        items = data.get("result", []) if isinstance(data, dict) else []
-        return [parse_portfolio(i) for i in items if isinstance(i, dict)]
+        return [parse_portfolio(i) for i in self._items(data)]
 
     def raw_coins(self, portfolio_id: str, page: int = 1) -> list[dict]:
         data = self._get("/v1/portfolio/coins", {"portfolioId": portfolio_id, "page": page, "limit": PAGE_LIMIT})
-        items = data.get("result", []) if isinstance(data, dict) else []
-        return [i for i in items if isinstance(i, dict)]
+        return self._items(data)
 
     def holdings(self, portfolio_id: str, *, max_pages: int = 20) -> list[CoinStatsHolding]:
         """Every coin in a portfolio. The API returns no total, so pages stop at the first short one."""
         found: list[CoinStatsHolding] = []
         for page in range(1, max_pages + 1):
             items = self.raw_coins(portfolio_id, page)
-            found += [h for h in (parse_holding(i) for i in items) if h is not None]
+            for item in items:
+                holding = parse_holding(item)
+                if holding is None:
+                    raise CoinStatsError("Invalid CoinStats holding. Cannot import a partial portfolio.")
+                found.append(holding)
             if len(items) < PAGE_LIMIT:
-                break
-        return found
+                return found
+        raise CoinStatsError("CoinStats pagination limit reached. No partial portfolio was imported.")
