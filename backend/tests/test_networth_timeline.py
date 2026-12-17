@@ -145,8 +145,8 @@ def test_closes_are_backfilled_once(db) -> None:
 
     report = backfill_closes(db, fetch)
     db.commit()
-    # XYZ.TO resumes after its last stored close; ABC has none, from its first event.
-    assert sorted(asked) == [("ABC", date(2025, 2, 10)), ("XYZ.TO", date(2025, 4, 30))]
+    # XYZ.TO has an event before its first stored close. ABC has no closes yet.
+    assert sorted(asked) == [("ABC", date(2025, 2, 10)), ("XYZ.TO", date(2025, 1, 10))]
     assert (report.assets, report.closes_added, report.without_prices) == (2, 2, ["ABC"])
     stored = db.query(PriceHistory).filter_by(asset_id=assets["xyz"].id, source="yahoo_close").count()
     assert stored == 6
@@ -267,3 +267,74 @@ def test_past_positions_and_the_timeline_agree_across_a_split(db) -> None:
         [row] = [r for r in value(db, as_of=on, today=date(2025, 5, 1)).rows if r.ticker == "XYZ.TO"]
         assert (row.quantity, row.price, row.market_value_cad) == (quantity, price, holdings)
         assert timeline(db, dates=[on])[0].holdings == holdings
+
+
+def test_missing_post_split_quote_does_not_inflate_wealth(db):
+    from backend.services.ledger.positions import value
+
+    seed(db)
+    on = date(2025, 3, 16)
+    [point] = timeline(db, dates=[on])
+    assert point.holdings == 0 and "XYZ.TO" in point.unpriced
+    row = next(r for r in value(db, as_of=on).rows if r.ticker == "XYZ.TO")
+    assert row.price is None and row.market_value_cad is None
+
+
+def test_timeline_matches_ledger_for_duplicate_splits_and_same_day_buys(db):
+    from backend.services.ledger.positions import value
+
+    xyz = seed(db)["xyz"]
+    split = db.query(TradeEvent).filter_by(type="SPLIT").one()
+    account = db.query(InvestmentAccount).one()
+    db.add_all(
+        [
+            TradeEvent(
+                account_id=account.id,
+                asset_id=xyz.id,
+                type="BUY",
+                date=split.date,
+                quantity=D("1"),
+                price=D("27"),
+                currency="CAD",
+                source="manual",
+            ),
+            TradeEvent(
+                asset_id=xyz.id, type="SPLIT", date=split.date, quantity=D("2"), currency="CAD", source="manual"
+            ),
+        ]
+    )
+    db.commit()
+    on = date(2025, 3, 31)
+    assert timeline(db, dates=[on])[0].holdings == value(db, as_of=on).totals["market_value_cad"] == D("588")
+
+
+def test_backfill_can_extend_history_after_an_older_import(db):
+    xyz = seed(db)["xyz"]
+    db.query(PriceHistory).filter(
+        PriceHistory.asset_id == xyz.id, PriceHistory.fetched_at < datetime(2025, 4, 1)
+    ).delete()
+    db.commit()
+
+    def fetch(asset, start):
+        if asset.symbol != "XYZ.TO":
+            return []
+        return [(day, D("52")) for day in [date(2025, 1, 10), date(2025, 1, 31), date(2025, 4, 30)] if day >= start]
+
+    assert backfill_closes(db, fetch).closes_added == 2
+    db.commit()
+    assert backfill_closes(db, fetch).closes_added == 0
+    assert timeline(db, dates=[POINTS[0]])[0].holdings == D("520")
+
+
+def test_new_close_supersedes_stale_cached_price_after_split(db):
+    from backend.services.ledger.positions import value
+
+    seed(db)
+    xyz = db.query(Asset).filter_by(symbol="XYZ.TO").one()
+    xyz.current_price = D("54")
+    xyz.price_updated_at = datetime(2025, 2, 28, tzinfo=UTC)
+    db.flush()
+    on = date(2025, 3, 31)
+    row = next(r for r in value(db, as_of=on, today=on).rows if r.ticker == "XYZ.TO")
+    assert row.price == D("28")
+    assert row.market_value_cad == timeline(db, dates=[on])[0].holdings == D("560")

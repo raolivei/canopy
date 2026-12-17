@@ -151,21 +151,22 @@ class InsightsCalculator:
         compares like with like (it used to compare full net worth against a
         lots-only portfolio snapshot). A past point with no data gives no change.
         """
+        from backend.services.calculation import add_months
         from backend.services.networth import timeline
 
         today = date.today()
         past = {
             "1d": today - timedelta(days=1),
-            "1m": today - timedelta(days=30),
+            "1m": add_months(today, -1),
             "ytd": date(today.year, 1, 1) - timedelta(days=1),
         }
         points = {p.date: p for p in timeline(self.db, dates=[*past.values(), today], today=today)}
         now = points.get(today)
-        if now is None:
+        if now is None or not now.complete:
             return
         for key, on in past.items():
             then = points.get(on)
-            if then is None or then.net_worth == 0:
+            if then is None or not then.complete or then.net_worth == 0:
                 continue
             change = now.net_worth - then.net_worth
             setattr(summary, f"change_{key}", change)

@@ -41,6 +41,8 @@ def get_timeline(
 ) -> TimelineOut:
     today = dt.date.today()
     end = end or today
+    if end > today:
+        raise HTTPException(status_code=422, detail="end is in the future")
     if start is not None and start > end:
         raise HTTPException(status_code=422, detail="start is after end")
     points = timeline(db, dates=month_ends(start, end) if start else None, today=end)

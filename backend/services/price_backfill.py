@@ -66,13 +66,15 @@ def backfill_closes(db: Session, fetch: FetchCloses) -> BackfillReport:
         if asset is None:
             continue
         report.assets += 1
-        last = db.execute(
-            select(func.max(PriceHistory.fetched_at)).where(
+        earliest, last = db.execute(
+            select(func.min(PriceHistory.fetched_at), func.max(PriceHistory.fetched_at)).where(
                 PriceHistory.asset_id == asset_id, PriceHistory.source == CLOSE_SOURCE
             )
-        ).scalar_one()
-        start = last.date() if last is not None else first
-        closes = [(d, p) for d, p in fetch(asset, start) if last is None or d > last.date()]
+        ).one()
+        # An older statement can extend the ledger backwards. Fill both edges
+        # without overwriting or duplicating previously recorded closes.
+        start = first if earliest is None or first < earliest.date() else last.date()
+        closes = [(d, p) for d, p in fetch(asset, start) if last is None or d < earliest.date() or d > last.date()]
         if not closes and last is None:
             report.without_prices.append(asset.symbol)
         for day, price in closes:

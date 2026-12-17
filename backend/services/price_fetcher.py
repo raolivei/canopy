@@ -157,7 +157,7 @@ class PriceFetcher:
         self.db.add(history)
         self.db.commit()
 
-        logger.info(f"Updated price for {asset.symbol}: {price}")
+        logger.debug("Updated cached asset price")
         return True
 
     def update_all_prices(self) -> dict[str, bool]:

@@ -33,8 +33,8 @@ from backend.db.models.account_balance_history import AccountBalanceHistory
 from backend.db.models.asset import Asset, AssetType
 from backend.db.models.liability import Liability, LiabilityBalanceHistory
 from backend.db.models.price_history import PriceHistory
-from backend.db.models.trade_ledger import TradeEvent
-from backend.services.ledger.loader import CadRates
+from backend.services.ledger.engine import QUANTITY_EPSILON, EventType, quantity_history
+from backend.services.ledger.loader import CadRates, load_events
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -131,14 +131,19 @@ def timeline(db: Session, *, dates: list[date] | None = None, today: date | None
             debt_currency[liability_id] = (currency or "CAD").upper()
 
     # -- ledger quantities -------------------------------------------------------------
-    events = db.execute(
-        select(TradeEvent.date, TradeEvent.type, TradeEvent.account_id, TradeEvent.asset_id, TradeEvent.quantity)
-        .where(TradeEvent.type.in_(("BUY", "SELL", "TRANSFER_IN", "TRANSFER_OUT", "SPLIT")))
-        .order_by(TradeEvent.date, TradeEvent.id)
-    ).all()
+    events = load_events(db, rates=rates, through=max(dates) if dates else today)
+    by_symbol = {asset.symbol: asset.id for asset in assets.values()}
+    holdings: dict[int, _Series] = defaultdict(_Series)
+    splits: dict[int, _Series] = defaultdict(_Series)
+    for symbol, changes in quantity_history(events).items():
+        for day, units in changes:
+            holdings[by_symbol[symbol]].add(day, units)
+    for event in events:
+        if event.type == EventType.SPLIT and event.asset:
+            splits[by_symbol[event.asset]].add(event.date, True)
 
     # -- prices -------------------------------------------------------------------------
-    held_ids = {asset_id for _, _, _, asset_id, _ in events if asset_id is not None}
+    held_ids = list(holdings)
     prices: dict[int, _Series] = defaultdict(_Series)
     if held_ids:
         for asset_id, fetched_at, price in db.execute(
@@ -154,7 +159,7 @@ def timeline(db: Session, *, dates: list[date] | None = None, today: date | None
 
     if dates is None:
         starts = [d for s in balances.values() for d in s.dates[:1]] + [d for s in debts.values() for d in s.dates[:1]]
-        starts += [events[0][0]] if events else []
+        starts += [events[0].date] if events else []
         if not starts:
             return []
         dates = month_ends(min(starts), today)
@@ -167,32 +172,17 @@ def timeline(db: Session, *, dates: list[date] | None = None, today: date | None
         return amount * found[0]
 
     points: list[TimelinePoint] = []
-    quantities: dict[tuple[int | None, int], Decimal] = defaultdict(Decimal)
-    cursor = 0
     for on in sorted(dates):
-        while cursor < len(events) and events[cursor][0] <= on:
-            _, type_, account_id, asset_id, quantity = events[cursor]
-            cursor += 1
-            if asset_id is None or quantity is None:
-                continue
-            quantity = Decimal(quantity)
-            if type_ in ("BUY", "TRANSFER_IN"):
-                quantities[(account_id, asset_id)] += quantity
-            elif type_ in ("SELL", "TRANSFER_OUT"):
-                quantities[(account_id, asset_id)] -= quantity
-            elif type_ == "SPLIT":
-                for key in [k for k in quantities if k[1] == asset_id]:
-                    quantities[key] *= quantity
-
         point = TimelinePoint(date=on)
-        by_asset: dict[int, Decimal] = defaultdict(Decimal)
-        for (_, asset_id), quantity in quantities.items():
-            if quantity > Decimal("1e-9"):
-                by_asset[asset_id] += quantity
-        for asset_id, quantity in by_asset.items():
+        for asset_id, changes in holdings.items():
+            held = changes.at(on)
+            if held is None or held[1] <= QUANTITY_EPSILON:
+                continue
+            quantity = held[1]
+            last_split = splits[asset_id].at(on) if asset_id in splits else None
             asset = assets.get(asset_id)
             quote = prices[asset_id].at(on) if asset_id in prices else None
-            if asset is None or quote is None:
+            if asset is None or quote is None or (last_split and quote[0] < last_split[0]):
                 point.unpriced.append(asset.symbol if asset else str(asset_id))
                 continue
             value = to_cad(quantity * quote[1], (asset.currency or "CAD").upper(), on, point)
